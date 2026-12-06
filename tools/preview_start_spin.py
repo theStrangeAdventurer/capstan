@@ -14,12 +14,13 @@ for line in (root / 'preview/frames.jsonl').read_text().splitlines():
         for x, shade in enumerate(row):
             if shade:
                 gray = 255 if shade == 7 else 128 + shade * 10
-                draw.rectangle((72+x*12, 66+y*12, 83+x*12, 77+y*12), fill=(gray,)*3)
-    draw.text((96, 240), 'Assembly / contact flicker / ignition / original light wave', fill='#88939d')
+                fill = {8: '#58447f', 9: '#af87ff'}.get(shade, (gray,)*3)
+                draw.rectangle((72+x*12, 66+y*12, 81+x*12, 75+y*12), fill=fill)
+    draw.text((96, 240), 'Assembly / diagonal sweep / idle wave', fill='#88939d')
     frames.append(image)
 frames[0].save(root / 'preview/capstan-pixel-assembly.gif', save_all=True,
                append_images=frames[1:], duration=20, loop=0, disposal=2)
-# Assembly, dim logo, faulty-contact flash, ignition and original wave.
+# Early assembly, overlapping sweep, and the idle wave.
 selected = [20, 45, 75, 105, 135, 195]
 sheet = Image.new('RGB', (840, 290*len(selected)))
 for i, n in enumerate(selected):

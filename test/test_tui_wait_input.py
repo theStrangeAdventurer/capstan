@@ -156,8 +156,13 @@ def sgr_attributes(prefix, background=False):
 
 def assert_atomic_wordmark(output):
     active = False
+    cursor_hidden = False
     frames = 0
-    for match in re.finditer(rb'\x1b\[\?2026[hl]|' + '▀|▄|█'.encode(), output):
+    glyphs = 0
+    # A PTY read can end in the middle of a frame; inspect completed frames.
+    end = b'\x1b[?2026l'
+    output = output[:output.rfind(end) + len(end)]
+    for match in re.finditer(rb'\x1b\[\?(?:2026|25)[hl]|' + '■'.encode(), output):
         token = match.group()
         if token == b'\x1b[?2026h':
             assert not active, 'nested synchronized frame'
@@ -166,9 +171,16 @@ def assert_atomic_wordmark(output):
             assert active, 'unpaired synchronized frame end'
             active = False
             frames += 1
+        elif token == b'\x1b[?25l':
+            cursor_hidden = True
+        elif token == b'\x1b[?25h':
+            cursor_hidden = False
         else:
             assert active, 'wordmark update exposed outside an atomic frame'
-    assert frames > 1, 'animation must present complete frames'
+            assert cursor_hidden, 'hardware cursor visible during wordmark glyph write'
+            glyphs += 1
+    assert not active and frames > 1, 'animation must present complete frames'
+    assert glyphs > 0, 'no wordmark glyphs checked'
 
 
 def run_case(case):
@@ -428,7 +440,7 @@ return {id = "wait_pick_test", command = "/waitpick", history = false,
                 before = len(screen)
                 fcntl.ioctl(master, termios.TIOCSWINSZ, struct.pack('HHHH', 34, 110, 0, 0))
                 proc.send_signal(signal.SIGWINCH)
-                until(lambda: any(g.encode() in screen[before:] for g in ('▀', '▄', '█')), 'wide during assembly')
+                until(lambda: '■'.encode() in screen[before:], 'wide during assembly')
                 send('\r')
                 until(lambda: (root / 'captured').exists(), 'input interrupts assembly')
                 users = [m['content'] for m in json.loads((root / 'captured').read_text()) if m['role'] == 'user']
@@ -437,26 +449,27 @@ return {id = "wait_pick_test", command = "/waitpick", history = false,
                 print('TUI assembly: resize out/back, preserved draft and immediate submission: ok')
                 return
             if case.startswith("palette"):
-                pause(7.0)  # One-time assembly, ignition and a full original wave.
+                pause(7.0)  # One-time intro and at least one full idle wave.
                 output = bytes(screen)
                 assert_atomic_wordmark(output)
-                prefixes = [output[:m.start()] for m in re.finditer('▀|▄|█'.encode(), output)]
+                glyph = '■'.encode()
+                prefixes = [output[:m.start()] for m in re.finditer(glyph, output)]
                 styles = {sgr_attributes(prefix) for prefix in prefixes}
-                expected = ({(None, False, True), (None, False, False),
-                             (None, True, False)} if case == 'palette_16' else
-                            {(color, False, False) for color in (245, 246, 247, 248, 249, 250, 255)})
+                if case == 'palette_16':
+                    expected = {(None, False, True), (None, False, False), (None, True, False),
+                                (5, False, True), (5, True, False)}
+                else:
+                    expected = {(color, False, False) for color in (245, 246, 247, 248, 249, 250, 255)}
+                    expected.update({(141, False, True), (141, True, False)})
                 assert styles == expected, styles
+                assert all(sgr_attributes(prefix, background=True)[0] is None
+                           for prefix in prefixes), 'square glyphs should use foreground only'
                 if case != 'palette_16':
-                    lower = {sgr_attributes(prefix, background=True) for prefix in prefixes}
-                    assert (None, False, False) in lower, lower
-                    assert any(color is not None for color, _, _ in lower), lower
-                    assert all(glyph.encode() in output for glyph in ('▀', '▄', '█')), \
-                        'preserve half-block edges and solid interiors'
                     before_wave = len(screen)
                     pause(2.6)  # A complete wave after the one-time intro.
                     wave_output = bytes(screen)
                     assert_atomic_wordmark(wave_output)
-                    wave_glyphs = list(re.finditer('▀|▄|█'.encode(), wave_output[before_wave:]))
+                    wave_glyphs = list(re.finditer(glyph, wave_output[before_wave:]))
                     assert wave_glyphs, 'wave must keep animating'
                     shifts = re.findall(rb'\x1b\[[0-9;]*[@P]|\x1b\[4h', wave_output[before_wave:])
                     assert not shifts, f'brightness updates must not shift letter strokes: {shifts[:10]}'
@@ -491,7 +504,7 @@ return {id = "wait_pick_test", command = "/waitpick", history = false,
                 history = bytes(screen[before:])
                 marker = history.index('│'.encode())
                 assert sgr_attributes(history[:marker])[0] == (None if case == 'palette_16' else 245)
-                print(f'TUI {case}: pixel assembly, original wave, half-pixel palette, profile, tasks and status accent: ok')
+                print(f'TUI {case}: square palette, atomic frames, profile, tasks and status accent: ok')
                 return
 
             if case == "session_copy":
