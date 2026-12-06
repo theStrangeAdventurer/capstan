@@ -44,7 +44,7 @@ static MunitResult literal_and_streaming(const MunitParameter params[], void *da
   munit_assert_string_equal(v.text, "a_b_c snake_case *escaped* `**code**` and **unfinished");
   style_is(&v, "a_b_c", 0);
   style_is(&v, "*escaped*", 0);
-  style_is(&v, "**code**", MARKDOWN_LITERAL);
+  style_is(&v, "**code**", MARKDOWN_LITERAL | MARKDOWN_CODE_INLINE);
   style_is(&v, "**unfinished", 0);
   munit_assert_true(markdown_build(&v, "**finished** plain", 80, NULL, NULL));
   munit_assert_string_equal(v.text, "finished plain");
@@ -73,7 +73,7 @@ static MunitResult fence_opening_rules(const MunitParameter params[], void *data
   for (size_t i = 0; i < sizeof(inline_sources) / sizeof(inline_sources[0]); i++) {
     munit_assert_true(markdown_build(&v, inline_sources[i], 80, NULL, NULL));
     munit_assert_string_equal(v.text, "`code`\nafter");
-    style_is(&v, "`code`", MARKDOWN_LITERAL);
+    style_is(&v, "`code`", MARKDOWN_LITERAL | MARKDOWN_CODE_INLINE);
     style_is(&v, "after", MARKDOWN_BOLD);
   }
   munit_assert_true(markdown_build(&v, "```lang`invalid\n**after**", 80, NULL, NULL));
@@ -308,10 +308,26 @@ static MunitResult wrapping_boundaries(const MunitParameter params[], void *data
 }
 
 #define TEST(name) {"/" #name, name, NULL, NULL, MUNIT_TEST_OPTION_NONE, NULL}
+static MunitResult inline_code_marker(const MunitParameter params[], void *data) {
+  (void)params; (void)data;
+  MarkdownView v = {0};
+  munit_assert_true(markdown_build(&v, "open `src/tui.c` now", 80, NULL, NULL));
+  style_is(&v, "src/tui.c", MARKDOWN_LITERAL | MARKDOWN_CODE_INLINE);
+  style_is(&v, "open", 0);
+  /* Indented and fenced blocks are sample text, not inline spans. */
+  munit_assert_true(markdown_build(&v, "para\n\n    src/tui.c\n", 80, NULL, NULL));
+  style_is(&v, "src/tui.c", MARKDOWN_LITERAL);
+  munit_assert_true(markdown_build(&v, "```\nsrc/tui.c\n```\n", 80, NULL, NULL));
+  style_is(&v, "src/tui.c", MARKDOWN_LITERAL);
+  markdown_free(&v);
+  return MUNIT_OK;
+}
+
 static MunitTest tests[] = {
   TEST(emphasis), TEST(literal_and_streaming), TEST(fence_opening_rules),
   TEST(list_numbering), TEST(table), TEST(table_widths),
   TEST(table_edge_cases), TEST(projection), TEST(literal_fence_closure),
+  TEST(inline_code_marker),
   TEST(unicode_layout), TEST(wrapping_boundaries),
   {NULL, NULL, NULL, NULL, MUNIT_TEST_OPTION_NONE, NULL}
 };

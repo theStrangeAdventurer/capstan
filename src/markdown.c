@@ -69,7 +69,7 @@ typedef struct {
   MarkdownView *out;
   const char *source;
   size_t source_length;
-  int width, bold, italic, code;
+  int width, bold, italic, code, inline_code;
   unsigned list_depth;
   List lists[128];
   Cell *cells;
@@ -266,7 +266,8 @@ static int enter_span(MD_SPANTYPE type, void *detail, void *data) {
   if (type == MD_SPAN_STRONG) r->bold++;
   if (type == MD_SPAN_CODE) {
     r->code++;
-    return generated(destination(r), "`", MARKDOWN_LITERAL);
+    r->inline_code++;
+    return generated(destination(r), "`", MARKDOWN_LITERAL | MARKDOWN_CODE_INLINE);
   }
   return 0;
 }
@@ -277,7 +278,8 @@ static int leave_span(MD_SPANTYPE type, void *detail, void *data) {
   if (type == MD_SPAN_STRONG) r->bold--;
   if (type == MD_SPAN_CODE) {
     r->code--;
-    return generated(destination(r), "`", MARKDOWN_LITERAL);
+    r->inline_code--;
+    return generated(destination(r), "`", MARKDOWN_LITERAL | MARKDOWN_CODE_INLINE);
   }
   if (type == MD_SPAN_A) {
     MD_SPAN_A_DETAIL *link = detail;
@@ -293,7 +295,8 @@ static int leave_span(MD_SPANTYPE type, void *detail, void *data) {
 static int text_callback(MD_TEXTTYPE type, const MD_CHAR *text, MD_SIZE size, void *data) {
   Renderer *r = data;
   int style = (r->bold || r->header ? MARKDOWN_BOLD : 0) |
-              (r->italic ? MARKDOWN_ITALIC : 0) | (r->code ? MARKDOWN_LITERAL : 0);
+              (r->italic ? MARKDOWN_ITALIC : 0) | (r->code ? MARKDOWN_LITERAL : 0) |
+              (r->inline_code ? MARKDOWN_CODE_INLINE : 0);
   if (type == MD_TEXT_BR || type == MD_TEXT_SOFTBR)
     return generated(destination(r), r->in_cell ? " " : "\n", style);
   uintptr_t address = (uintptr_t)text, base = (uintptr_t)r->source;

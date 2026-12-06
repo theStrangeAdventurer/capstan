@@ -6,6 +6,10 @@
 #define MARKDOWN_BOLD 1
 #define MARKDOWN_ITALIC 2
 #define MARKDOWN_LITERAL 4
+/* Literal byte that also sits inside an inline code span. Sample text in a
+ * fenced block, tool status, shell output or a diff is literal without this
+ * bit, so link policy can tell "the agent named a real file" from "a snippet". */
+#define MARKDOWN_CODE_INLINE 8
 #define MARKDOWN_NO_SOURCE ((size_t)-1)
 
 typedef struct {
