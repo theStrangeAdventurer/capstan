@@ -4,6 +4,7 @@
 #include "markdown.h"
 #include "text_layout.h"
 #include <string.h>
+#include <strings.h>
 
 static MunitResult test_scans_urls(const MunitParameter params[], void *data) {
   (void)params;
@@ -81,6 +82,48 @@ static MunitResult test_code_spans(const MunitParameter params[], void *data) {
   return MUNIT_OK;
 }
 
+static int has_url_prefix(const char *text, size_t length) {
+  const char *prefixes[] = {"http://", "https://"};
+  for (size_t i = 0; i < 2; i++)
+    if (length >= strlen(prefixes[i]) && strncasecmp(text, prefixes[i], strlen(prefixes[i])) == 0)
+      return 1;
+  return 0;
+}
+
+/* End-to-end gate: a web URL inside a fenced code block, tool status line or
+ * diff must still be clickable. Only path-looking tokens lose clickability in
+ * sample text. */
+static MunitResult test_urls_clickable_in_sample_text(const MunitParameter params[],
+                                                      void *data) {
+  (void)params;
+  (void)data;
+  const char *sources[] = {
+    "curl it:\n\n```sh\ncurl https://example.com/api | jq .url\n```\ndone",
+    "$ npm run demo\n  https://npm.dev/pkg\n$ ok",
+    "--- a/notes.md\n+++ b/notes.md\n@@ -1 +1 @@\n-see https://old.dev/x\n+see https://new.dev/y",
+  };
+  for (size_t i = 0; i < sizeof(sources) / sizeof(sources[0]); i++) {
+    MarkdownView v = {0};
+    munit_assert_true(markdown_build(&v, sources[i], 120, NULL, NULL));
+    LinkSpan spans[8];
+    int count = links_scan(v.text, strlen(v.text), spans, 8);
+    int url_found = 0;
+    for (int s = 0; s < count; s++) {
+      if (has_url_prefix(v.text + spans[s].start, spans[s].end - spans[s].start)) {
+        munit_assert_int(spans[s].kind, ==, LINK_URL);
+        /* Style comes from the rendered view: block sample text is literal,
+         * yet the URL is still clickable. */
+        int style = v.styles[spans[s].start];
+        munit_assert_int(links_allowed(&spans[s], style), ==, 1);
+        url_found = 1;
+      }
+    }
+    munit_assert_int(url_found, ==, 1);
+    markdown_free(&v);
+  }
+  return MUNIT_OK;
+}
+
 static MunitResult test_find_by_offset(const MunitParameter params[], void *data) {
   (void)params;
   (void)data;
@@ -139,6 +182,7 @@ static MunitTest tests[] = {
     {"/scans_paths", test_scans_paths, NULL, NULL, MUNIT_TEST_OPTION_NONE, NULL},
     {"/rejects_non_paths", test_rejects_labelled_paths_and_non_paths, NULL, NULL, MUNIT_TEST_OPTION_NONE, NULL},
     {"/code_spans", test_code_spans, NULL, NULL, MUNIT_TEST_OPTION_NONE, NULL},
+    {"/urls_clickable_in_sample_text", test_urls_clickable_in_sample_text, NULL, NULL, MUNIT_TEST_OPTION_NONE, NULL},
     {"/find_by_offset", test_find_by_offset, NULL, NULL, MUNIT_TEST_OPTION_NONE, NULL},
     {"/wrapped_link", test_wrapped_link, NULL, NULL, MUNIT_TEST_OPTION_NONE, NULL},
     {"/rejects_unknown_targets", test_rejects_unknown_targets, NULL, NULL, MUNIT_TEST_OPTION_NONE, NULL},
