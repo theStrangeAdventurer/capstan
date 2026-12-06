@@ -14,9 +14,11 @@ typedef struct {
 
 /* Finds web URLs and path-looking tokens. Text is never modified. */
 int links_scan(const char *text, size_t length, LinkSpan *spans, int max);
-/* 1 when the span is actionable: paths are skipped inside code, while web links
- * stay clickable there too. */
-int links_allowed(const LinkSpan *span, int literal);
+/* 1 when the span is actionable. Web links are always clickable. A path is
+ * clickable in prose and, because naming a file in inline code is how an agent
+ * points at it, inside an inline code span as well; sample text in a fenced
+ * block, tool status, shell output or a diff is not. */
+int links_allowed(const LinkSpan *span, int style);
 /* Index of the span containing offset, or -1. */
 int links_find(const LinkSpan *spans, int count, size_t offset);
 /* Opens a scanned span: web links in the browser, paths in the file manager.

@@ -395,24 +395,27 @@ static void render_start_screen_wordmark(WINDOW *win, int y, int x) {
   StartScreenFrame frame;
   start_screen_render_frame(start_screen_current_animation_tick(), &frame);
   int colored = has_colors() && COLORS >= 256 && COLOR_PAIRS >= 92;
-  for (int row = 0; row < START_SCREEN_CANVAS_DISPLAY_ROWS; row++) {
+  int max_y, max_x;
+  getmaxyx(win, max_y, max_x);
+  for (int row = 0; row < START_SCREEN_CANVAS_ROWS; row++) {
+    int draw_y = y + row - 2;
+    if (draw_y < 0 || draw_y >= max_y) continue;
     for (int col = 0; col < START_SCREEN_CANVAS_COLUMNS; col++) {
-      int top = frame.pixels[row * 2][col], bottom = frame.pixels[row * 2 + 1][col];
-      if (!top && !bottom) continue;
-      const char *glyph = top ? "▀" : "▄";
-      int level = top > bottom ? top : bottom;
+      int level = frame.pixels[row][col];
+      if (!level) continue;
+      int draw_x = x + col - 2;
+      if (draw_x < 0 || draw_x >= max_x) continue;
       int attrs;
-      if (colored) {
-        /* Solid cells need no background fill: keep wave updates glyph-only. */
-        if (top == bottom) glyph = "█";
-        int background = top && top != bottom ? bottom : 0;
-        attrs = COLOR_PAIR(28 + (top ? top : bottom) * 8 + background);
+      if (level >= START_SCREEN_ACCENT_DIM_LEVEL) {
+        attrs = (has_colors() ? COLOR_PAIR(14) : 0) |
+                (level == START_SCREEN_ACCENT_DIM_LEVEL ? A_DIM : A_BOLD);
+      } else if (colored) {
+        attrs = COLOR_PAIR(28 + level * 8);
       } else {
-        if (top && bottom) glyph = "█";
         attrs = level <= 3 ? A_DIM : level >= 6 ? A_BOLD : A_NORMAL;
       }
       wattron(win, attrs);
-      mvwaddstr(win, y + row, x + col - 2, glyph);
+      mvwaddstr(win, draw_y, draw_x, "■");
       wattroff(win, attrs);
     }
   }
@@ -881,14 +884,16 @@ static void report_agent_state(void) {
 }
 
 static void present_frame(int synchronized) {
-  /* Keep terminals from displaying partially updated animation strokes. */
+  int restore_cursor = synchronized && mode_get() != FOCUS_MESSAGES;
+  /* Keep terminals from displaying partially updated animation strokes or
+   * flashing the hardware block cursor on wordmark cells mid-flush. */
   if (synchronized) {
-    fputs("\033[?2026h", stdout);
+    fputs("\033[?2026h\033[?25l", stdout);
     fflush(stdout);
   }
   doupdate();
   if (synchronized) {
-    fputs("\033[?2026l", stdout);
+    fputs(restore_cursor ? "\033[?25h\033[?2026l" : "\033[?2026l", stdout);
     fflush(stdout);
   }
 }
@@ -1001,9 +1006,8 @@ int tui_handle_link_mouse(int y, int x, int modifier) {
   size_t offset = (size_t)line->byte_start + (size_t)count_visible_chars_to(start, chars);
   int link = links_find(view->links, view->link_count, offset);
   if (link < 0) return 0;
-  int literal = view->markdown.text != NULL &&
-                (view->markdown.styles[offset] & MARKDOWN_LITERAL) != 0;
-  if (!links_allowed(&view->links[link], literal)) return 0;
+  int style = view->markdown.text != NULL ? view->markdown.styles[offset] : 0;
+  if (!links_allowed(&view->links[link], style)) return 0;
 
   const LinkSpan *target = &view->links[link];
   const char *text = view->text + target->start;
@@ -1274,9 +1278,11 @@ void render_all(void) {
             if (style & MARKDOWN_BOLD) attrs = (attrs & ~A_DIM) | A_BOLD;
             if (style & MARKDOWN_ITALIC) attrs |= A_ITALIC;
           }
-          /* Links stay underlined: terminals cannot report a held Shift. Code
-           * spans only advertise web links, never paths. */
-          if (link >= 0 && links_allowed(&links[link], (style & MARKDOWN_LITERAL) != 0))
+          /* Links stay underlined: terminals cannot report a held Shift. A path
+           * in a fenced block, tool status, shell output or a diff is sample
+           * text; inline code and prose stay clickable, and web links always
+           * are. */
+          if (link >= 0 && links_allowed(&links[link], style))
             attrs |= A_UNDERLINE;
           wattrset(msg_win, attrs);
           waddnstr(msg_win, run, (int)(end - run));

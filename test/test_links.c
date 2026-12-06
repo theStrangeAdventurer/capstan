@@ -1,6 +1,7 @@
 #include "munit.h"
 #include "linemap.h"
 #include "links.h"
+#include "markdown.h"
 #include "text_layout.h"
 #include <string.h>
 
@@ -33,10 +34,19 @@ static MunitResult test_scans_paths(const MunitParameter params[], void *data) {
   munit_assert_int((int)spans[0].start, ==, 5);
   munit_assert_int((int)(spans[0].end - spans[0].start), ==,
                    (int)strlen("/usr/local/bin/tool"));
+  const char *paths[] = {"/tmp/report:2026.txt", "docs/report:2026.txt",
+                         "archive:2026/report.txt", "./archive:/report.txt"};
+  for (size_t i = 0; i < sizeof(paths) / sizeof(paths[0]); i++) {
+    size_t length = strlen(paths[i]);
+    munit_assert_int(links_scan(paths[i], length, spans, 8), ==, 1);
+    munit_assert_int(spans[0].kind, ==, LINK_PATH);
+    munit_assert_size(spans[0].start, ==, 0);
+    munit_assert_size(spans[0].end, ==, length);
+  }
   return MUNIT_OK;
 }
 
-static MunitResult test_rejects_non_paths(const MunitParameter params[], void *data) {
+static MunitResult test_rejects_labelled_paths_and_non_paths(const MunitParameter params[], void *data) {
   (void)params;
   (void)data;
   const char *text = "и/или 24/7 a/b and https://example.com/x";
@@ -44,6 +54,9 @@ static MunitResult test_rejects_non_paths(const MunitParameter params[], void *d
   int count = links_scan(text, strlen(text), spans, 8);
   munit_assert_int(count, ==, 1);
   munit_assert_int(spans[0].kind, ==, LINK_URL);
+  /* A label glued to a path ("run:/tmp/x.png") is prose, not a path. */
+  const char *labelled = "run:/tmp/capstan-demo-repo/chart-640.png";
+  munit_assert_int(links_scan(labelled, strlen(labelled), spans, 8), ==, 0);
   return MUNIT_OK;
 }
 
@@ -56,10 +69,15 @@ static MunitResult test_code_spans(const MunitParameter params[], void *data) {
   munit_assert_int(count, ==, 2);
   munit_assert_int(spans[0].kind, ==, LINK_PATH);
   munit_assert_int(spans[1].kind, ==, LINK_URL);
-  /* Paths inside code are inert; web links stay actionable. */
-  munit_assert_int(links_allowed(&spans[0], 1), ==, 0);
+  /* A path named in inline code is a real target; sample text in a fenced
+   * block, tool status, shell output or a diff is not. Web links are always
+   * actionable. */
+  munit_assert_int(links_allowed(&spans[0], MARKDOWN_LITERAL), ==, 0);
+  munit_assert_int(links_allowed(&spans[0], MARKDOWN_LITERAL | MARKDOWN_CODE_INLINE), ==, 1);
+  munit_assert_int(links_allowed(&spans[0], MARKDOWN_CODE_INLINE), ==, 1);
   munit_assert_int(links_allowed(&spans[0], 0), ==, 1);
-  munit_assert_int(links_allowed(&spans[1], 1), ==, 1);
+  munit_assert_int(links_allowed(&spans[1], MARKDOWN_LITERAL), ==, 1);
+  munit_assert_int(links_allowed(NULL, 0), ==, 0);
   return MUNIT_OK;
 }
 
@@ -119,7 +137,7 @@ static MunitResult test_rejects_unknown_targets(const MunitParameter params[],
 static MunitTest tests[] = {
     {"/scans_urls", test_scans_urls, NULL, NULL, MUNIT_TEST_OPTION_NONE, NULL},
     {"/scans_paths", test_scans_paths, NULL, NULL, MUNIT_TEST_OPTION_NONE, NULL},
-    {"/rejects_non_paths", test_rejects_non_paths, NULL, NULL, MUNIT_TEST_OPTION_NONE, NULL},
+    {"/rejects_non_paths", test_rejects_labelled_paths_and_non_paths, NULL, NULL, MUNIT_TEST_OPTION_NONE, NULL},
     {"/code_spans", test_code_spans, NULL, NULL, MUNIT_TEST_OPTION_NONE, NULL},
     {"/find_by_offset", test_find_by_offset, NULL, NULL, MUNIT_TEST_OPTION_NONE, NULL},
     {"/wrapped_link", test_wrapped_link, NULL, NULL, MUNIT_TEST_OPTION_NONE, NULL},

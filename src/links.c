@@ -1,4 +1,5 @@
 #include "links.h"
+#include "markdown.h"
 #include <errno.h>
 #include <fcntl.h>
 #include <limits.h>
@@ -42,11 +43,10 @@ static int has_prefix_ci(const char *text, size_t length, const char *prefix) {
 
 static int looks_like_path(const char *token, size_t length) {
   if (length < 2) return 0;
-  for (size_t i = 0; i + 2 < length; i++) {
-    if (token[i] == ':' && token[i + 1] == '/' && token[i + 2] == '/') return 0;
-  }
   const char *slash = memchr(token, '/', length);
   if (!slash) return 0;
+  /* Reject scheme/label prefixes ("run:/tmp/x"), not colons in path names. */
+  if (slash > token && slash[-1] == ':') return 0;
   if (token[0] == '/' || token[0] == '~') return 1;
   if (length > 2 && token[0] == '.' && (token[1] == '/' || token[1] == '.'))
     return 1;
@@ -97,9 +97,14 @@ int links_scan(const char *text, size_t length, LinkSpan *spans, int max) {
   return count;
 }
 
-int links_allowed(const LinkSpan *span, int literal) {
+int links_allowed(const LinkSpan *span, int style) {
   if (!span) return 0;
-  return span->kind == LINK_URL || !literal;
+  if (span->kind == LINK_URL) return 1;
+  /* A path named in inline code is still a real target. A path in a fenced
+   * block, tool status, shell output or a diff is sample text, not a file to
+   * open. */
+  if ((style & MARKDOWN_LITERAL) && !(style & MARKDOWN_CODE_INLINE)) return 0;
+  return 1;
 }
 
 int links_find(const LinkSpan *spans, int count, size_t offset) {
