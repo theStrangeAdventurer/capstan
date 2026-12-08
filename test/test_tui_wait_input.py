@@ -75,9 +75,9 @@ _G.agent_entry = function(messages)
     agent.append(body .. "TAIL_MARKER", 'agent')
   elseif input == "links" then
     agent.append("LINK_START https://example.com/doc and docs/notes.md LINK_END\n", 'agent')
-  elseif input == "links_code" then
+  elseif input == "links_code" or input == "links_code_url" or input == "links_code_fenced_path" then
     agent.append("CODE_BEGIN use `docs/notes.md` and `https://example.com/code` here\n\n" ..
-      "```\ndocs/notes.md\nhttps://example.com/fence\n```\nCODE_END\n", 'agent')
+      "```\ndocs/sample.md\nURL=HTTPS://example.com/fence\n```\nCODE_END\n", 'agent')
   elseif input == "markdown" then
     local body = '**MD_BOLD** *MD_ITALIC* MD_PLAIN\n\n' ..
       '| Key | Value |\n| :--- | ---: |\n| item | **MD_CELL** |\n\n' ..
@@ -291,9 +291,10 @@ return {id = "wait_pick_test", command = "/waitpick", history = false,
     return "wait complete"
   end}
 ''')
-        if case in ("links", "links_path", "links_code", "links_plain"):
+        if case in ("links", "links_path", "links_code", "links_code_url", "links_code_fenced_path", "links_plain"):
             (root / "docs").mkdir()
             (root / "docs/notes.md").write_text("note\n")
+            (root / "docs/sample.md").write_text("sample\n")
             commands = root / "bin"
             commands.mkdir()
             for name in ("open", "xdg-open"):
@@ -316,7 +317,7 @@ return {id = "wait_pick_test", command = "/waitpick", history = false,
                "XDG_STATE_HOME": str(home / ".local/state")}
         if case in GRAPHICS_CASES:
             env["CAPSTAN_TERMINAL_IMAGES"] = "on"
-        if case in ("links", "links_path", "links_code", "links_plain"):
+        if case in ("links", "links_path", "links_code", "links_code_url", "links_code_fenced_path", "links_plain"):
             env["PATH"] = str(root / "bin") + os.pathsep + os.defpath
             env["OPENER_CAPTURE"] = str(root / "opener_args")
         if case == "terminal_image_click":
@@ -795,24 +796,31 @@ return {id = "wait_pick_test", command = "/waitpick", history = false,
                     # This PTY drops mouse release events; the feature needs one.
                     print("TUI links plain: skipped, this PTY drops mouse releases: ok")
                 return
-            if case == "links_code":
-                send("links_code\r")
+            if case in ("links_code", "links_code_url", "links_code_fenced_path"):
+                send(case + "\r")
                 until(lambda: b"CODE_END" in screen, "code reply")
-                until(lambda: re.search(rb"\x1b\[[0-9;]*4mhttps://example\.com/code",
-                                        bytes(screen)), "underlined url in inline code")
-                until(lambda: re.search(rb"\x1b\[[0-9;]*4mhttps://example\.com/fence",
-                                        bytes(screen)), "underlined url in fenced code")
-                assert not re.search(rb"\x1b\[[0-9;]*4mdocs/notes\.md", bytes(screen)), \
-                    "code path was underlined"
-
-                target = link_token_position(b"docs/notes.md")
+                for token in (b"docs/notes.md", b"https://example.com/code", b"URL=HTTPS://example.com/fence"):
+                    until(lambda: re.search(rb"\x1b\[[0-9;]*4m" + re.escape(token),
+                                            bytes(screen)), f"underlined {token!r}")
+                sample = b"docs/sample.md"
+                assert not re.search(rb"\x1b\[[0-9;]*4m" + re.escape(sample), bytes(screen))
+                token = {"links_code": b"docs/notes.md", "links_code_url": b"URL=HTTPS://example.com/fence",
+                         "links_code_fenced_path": sample}[case]
+                target = link_token_position(token)
                 assert target, bytes(screen[-1500:])
                 capture = root / "opener_args"
-                capture.unlink(missing_ok=True)
                 link_shift_click(target[0], target[1] + 2)
-                pause(1.0)
-                assert not capture.exists(), "a path shown as code was opened"
-                print("TUI links code: code paths are inert, http links stay live: ok")
+                if token == sample:
+                    pause(1.0)
+                    assert not capture.exists(), "a fenced path was opened"
+                else:
+                    expected = token.removeprefix(b"URL=")
+                    if case == "links_code" and sys.platform != "darwin":
+                        expected = str(root / "docs").encode()
+                    until(lambda: capture.exists() and
+                          any(line.endswith(expected) for line in capture.read_bytes().splitlines()),
+                          f"opener receives {expected!r}")
+                print(f"TUI {case}: ok")
                 return
             if case in ("links", "links_path"):
                 send("links\r")
@@ -1136,6 +1144,6 @@ if __name__ == "__main__":
     for scenario in ("paste_blocks", "paste_blocks_wait", "assembly_input", "background_monitor", "palette", "palette_16", "session_copy", "tasks", "tasks_wait", "tasks_collapsed", "reasoning", "reasoning_wait", "workspace_footer", "workspace_footer_custom", "markdown", "queued", "handoff", "manual", "normal", "autocomplete", "autocomplete_busy",
                      "permit_handoff", "permit_new", "shell_multiline",
                      "shell", "shell_wait", "shell_manual", "file_image", "file_image_clear", "terminal_image",
-                     "links", "links_path", "links_plain", "links_code", "terminal_image_scroll", "terminal_image_off",
+                     "links", "links_path", "links_plain", "links_code", "links_code_url", "links_code_fenced_path", "terminal_image_scroll", "terminal_image_off",
                      "terminal_image_click"):
         run_case(scenario)

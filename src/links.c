@@ -41,6 +41,21 @@ static int has_prefix_ci(const char *text, size_t length, const char *prefix) {
   return 1;
 }
 
+/* Scanner and opener must agree on where the web address starts. */
+static size_t web_scheme(const char *text, size_t length, size_t *prefix_length) {
+  for (size_t i = 0; i < length; i++) {
+    size_t size = has_prefix_ci(text + i, length - i, "https://") ? 8 :
+                  has_prefix_ci(text + i, length - i, "http://") ? 7 : 0;
+    if (size && (i == 0 || text[i - 1] == '=' || text[i - 1] == ':')) {
+      /* A URL nested in a filesystem path or in another URI is not a label. */
+      if (memchr(text, '/', i)) break;
+      *prefix_length = size;
+      return i;
+    }
+  }
+  return length;
+}
+
 static int looks_like_path(const char *token, size_t length) {
   if (length < 2) return 0;
   const char *slash = memchr(token, '/', length);
@@ -64,26 +79,27 @@ int links_scan(const char *text, size_t length, LinkSpan *spans, int max) {
   int count = 0;
   size_t i = 0;
   while (i < length && count < max) {
-    if (has_prefix_ci(text + i, length - i, "http://") ||
-        has_prefix_ci(text + i, length - i, "https://")) {
-      size_t end = i;
-      while (end < length && !is_delimiter(text[end])) end++;
-      while (end > i && ends_sentence(text[end - 1])) end--;
-      if (end > i + 8) {
-        spans[count].start = i;
-        spans[count].end = end;
-        spans[count].kind = LINK_URL;
-        count++;
-      }
-      i = end > i ? end : i + 1;
-      continue;
-    }
     if (is_delimiter(text[i])) {
       i++;
       continue;
     }
     size_t end = i;
     while (end < length && !is_delimiter(text[end])) end++;
+    /* A glued prefix ("URL=", "--url=") puts the scheme inside the token. */
+    size_t prefix_length;
+    size_t scheme = i + web_scheme(text + i, end - i, &prefix_length);
+    if (scheme < end) {
+      size_t url_end = end;
+      while (url_end > scheme && ends_sentence(text[url_end - 1])) url_end--;
+      if (url_end > scheme + prefix_length) {
+        spans[count].start = i;
+        spans[count].end = url_end;
+        spans[count].kind = LINK_URL;
+        count++;
+      }
+      i = end;
+      continue;
+    }
     size_t trimmed = end;
     while (trimmed > i && ends_sentence(text[trimmed - 1])) trimmed--;
     if (looks_like_path(text + i, trimmed - i)) {
@@ -179,15 +195,20 @@ int links_open(const char *text, size_t length, int kind, const char *base_dir,
   target[length] = '\0';
 
   if (kind == LINK_URL) {
-    if (!has_prefix_ci(target, length, "http://") &&
-        !has_prefix_ci(target, length, "https://")) {
+    size_t prefix_length;
+    size_t start = web_scheme(target, length, &prefix_length);
+    size_t end = start;
+    while (end < length && !is_delimiter(target[end])) end++;
+    while (end > start && ends_sentence(target[end - 1])) end--;
+    if (start == length || end <= start + prefix_length) {
       set_error(error, error_size, "Not a web link");
       return 0;
     }
+    target[end] = '\0';
 #ifdef __APPLE__
-    char *const command[] = {"open", target, NULL};
+    char *const command[] = {"open", target + start, NULL};
 #else
-    char *const command[] = {"xdg-open", target, NULL};
+    char *const command[] = {"xdg-open", target + start, NULL};
 #endif
     if (!launch(command)) {
       set_error(error, error_size, "Cannot open browser");

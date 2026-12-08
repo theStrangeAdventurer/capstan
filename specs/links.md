@@ -9,11 +9,11 @@ Shift is being held without a key event.
 - Web links (`http://`, `https://`) and path-looking tokens are underlined in the
   transcript. A trailing sentence dot, comma, semicolon, colon or bang is not part
   of the link.
-- Code is not a link. Inside inline code, fenced code, tool-status lines, tagged
-  shell output and diffs (every byte the projection marks `MARKDOWN_LITERAL`) a
-  path is neither underlined nor clickable, because it is sample text, not a
-  target. Web links are the one exception: an `http`/`https` URL shown in code
-  stays underlined and still opens.
+- HTTP and HTTPS URLs stay underlined and clickable in code and tool output.
+  Schemes are case insensitive. A glued label such as `URL=` or `--url=` is
+  included in the clickable span. The browser receives the URL itself.
+- Local paths are clickable in prose and inline code. Fenced code, tool-status
+  lines, tagged shell output and diffs display paths as sample text.
 - Paths are recognised when the token contains `/` and is absolute (`/usr/bin/x`),
   home-relative (`~/notes/a.md`), explicitly relative (`./a`, `../a`) or has an
   extension in its last component (`src/tui.c`). Prose such as `и/или` and `24/7`
@@ -41,8 +41,7 @@ Shift is being held without a key event.
 ## Architecture
 
 `src/links.c` owns the whole policy: span scanning, hit testing, the
-code-span rule (`links_allowed`: paths are inert when the byte is literal, web
-links never are), path resolution with the workdir/workspace fallback,
+code-span rule (`links_allowed` uses projection styles for local paths), path resolution with the workdir/workspace fallback,
 validation and launching. It runs openers without a shell
 (`execvp` with a literal argv) and without leaving a zombie (double fork, the
 intermediate child exits immediately).
@@ -61,9 +60,8 @@ now dismisses it and keeps its meaning instead of being swallowed.
 
 ## Constraints
 
-- The code-span rule is per byte from the projection style flags, so a link that
-  starts outside a code span and continues inside it is only actionable in its
-  non-code part.
+- For a local path, the projection style of the clicked byte determines whether
+  the path can be opened.
 - Image path lines are a separate feature and still render inside fenced code; only
   links use the literal rule.
 
@@ -71,8 +69,8 @@ now dismisses it and keeps its meaning instead of being swallowed.
   only while a modifier is held.
 - A path containing spaces is split at the space and will not open; the same
   applies to links wrapped in brackets other than the trimmed ones.
-- Only the visible projection is scanned: the opened value is exactly the text on
-  screen, never a hidden destination from Markdown source.
+- Links come from the visible projection. The opener strips any recognized
+  label and uses the visible URL. Hidden Markdown destinations are ignored.
 - File-manager semantics differ per platform: `open -R` reveals a file in Finder,
   directories open directly; on Linux `xdg-open` receives the containing folder.
 
@@ -88,8 +86,7 @@ attribute and that a Shift+click on a URL runs the opener with that URL;
 file and is revealed through the opener. `links_plain` covers the modifier-free
 click: the click opens the path and the release must not start a drag. This PTY
 drops mouse release events, so that case reports itself as skipped rather than
-passing silently when the release never arrives. `links_code` appends inline and fenced
-code containing a path and a URL: both URLs are underlined, the code paths are
-not, and a Shift+click on a code path opens nothing. Each case performs a single click,
-because a PTY without SGR mouse reporting (the fixture runs `TERM=xterm-256color`)
-drops the mouse press that follows a click.
+passing silently when the release never arrives. The three code scenarios click distinct targets
+in separate terminal sessions. They verify opening an inline path and an
+uppercase prefixed URL in a fenced block, and verify that a fenced local path
+stays inactive.

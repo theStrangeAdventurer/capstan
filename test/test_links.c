@@ -3,6 +3,7 @@
 #include "links.h"
 #include "markdown.h"
 #include "text_layout.h"
+#include "tool_status.h"
 #include <string.h>
 #include <strings.h>
 
@@ -61,6 +62,29 @@ static MunitResult test_rejects_labelled_paths_and_non_paths(const MunitParamete
   return MUNIT_OK;
 }
 
+/* A glued prefix token ("URL=", "--url=", "see:") precedes the scheme; the
+ * span covers the whole glued token and the opener strips the prefix. */
+static MunitResult test_scans_prefixed_urls(const MunitParameter params[], void *data) {
+  (void)params;
+  (void)data;
+  LinkSpan spans[8];
+  struct { const char *text; const char *span; } cases[] = {
+    {"URL=https://example.com/x", "URL=https://example.com/x"},
+    {"curl --url=https://example.com/x", "--url=https://example.com/x"},
+    {"see:https://example.com/x", "see:https://example.com/x"},
+    {"go to https://example.com/x", "https://example.com/x"},
+  };
+  for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+    size_t length = strlen(cases[i].text);
+    munit_assert_int(links_scan(cases[i].text, length, spans, 8), ==, 1);
+    munit_assert_int(spans[0].kind, ==, LINK_URL);
+    munit_assert_size(spans[0].end - spans[0].start, ==, strlen(cases[i].span));
+    munit_assert_memory_equal(strlen(cases[i].span),
+                              cases[i].text + spans[0].start, cases[i].span);
+  }
+  return MUNIT_OK;
+}
+
 static MunitResult test_code_spans(const MunitParameter params[], void *data) {
   (void)params;
   (void)data;
@@ -90,35 +114,78 @@ static int has_url_prefix(const char *text, size_t length) {
   return 0;
 }
 
-/* End-to-end gate: a web URL inside a fenced code block, tool status line or
- * diff must still be clickable. Only path-looking tokens lose clickability in
- * sample text. */
+/* Diff-state machine mirroring tui.c update_diff_state: raw diff lines and a
+ * fenced ```diff block are literal without the inline-code bit. */
+static int diff_line_literal(const char *line, int len, int *state) {
+  int is_fence = len >= 3 && memcmp(line, "```", 3) == 0;
+  int diff_fence = 0;
+  if (is_fence) {
+    int i = 3;
+    while (i < len && (line[i] == ' ' || line[i] == '\t')) i++;
+    diff_fence = len - i >= 4 && memcmp(line + i, "diff", 4) == 0 &&
+                 (i + 4 == len || line[i + 4] == ' ' || line[i + 4] == '\t');
+  }
+  if (*state == 4) { *state = is_fence ? 0 : 4; return 1; }
+  if (diff_fence) { *state = 4; return 1; }
+  if (is_fence) { *state = 0; return 0; }
+  if (len >= 4 && memcmp(line, "--- ", 4) == 0) { *state = 1; return 1; }
+  if (*state == 1 && len >= 4 && memcmp(line, "+++ ", 4) == 0) { *state = 2; return 1; }
+  if (*state >= 2 && len >= 3 && memcmp(line, "@@ ", 3) == 0) { *state = 3; return 1; }
+  if (*state == 3 && (len == 0 || line[0] == ' ' || line[0] == '+' ||
+                      line[0] == '-' || line[0] == '\\')) return 1;
+  *state = 0;
+  return 0;
+}
+
+typedef struct { const char *text; int tool, diff; } LiteralFixture;
+
+static int literal_callback(size_t start, size_t end, void *data) {
+  LiteralFixture *ctx = data;
+  const char *line = ctx->text + start;
+  int len = (int)(end - start);
+  if (tool_status_starts_line(line, len)) ctx->tool = 1;
+  int diff_literal = diff_line_literal(line, len, &ctx->diff);
+  int raw = ctx->tool || diff_literal;
+  if (tool_status_ends_line(line, len)) ctx->tool = 0;
+  return raw;
+}
+
+/* End-to-end gate with the real literal markers the TUI applies: a web URL in
+ * a fenced block, tool status or diff keeps MARKDOWN_LITERAL (no inline-code
+ * bit) and is still clickable. Only path-looking tokens lose clickability. */
 static MunitResult test_urls_clickable_in_sample_text(const MunitParameter params[],
                                                       void *data) {
   (void)params;
   (void)data;
   const char *sources[] = {
+    /* Fenced block: MARKDOWN_LITERAL comes from the parser itself. */
     "curl it:\n\n```sh\ncurl https://example.com/api | jq .url\n```\ndone",
-    "$ npm run demo\n  https://npm.dev/pkg\n$ ok",
+    /* Tool status lines and raw diff hunks: the literal callback marks them. */
+    "  $ npm run demo\n  $ curl https://npm.dev/pkg\n  $ ok — done",
     "--- a/notes.md\n+++ b/notes.md\n@@ -1 +1 @@\n-see https://old.dev/x\n+see https://new.dev/y",
   };
   for (size_t i = 0; i < sizeof(sources) / sizeof(sources[0]); i++) {
+    const char *source = sources[i];
+    LiteralFixture ctx = {source, 0, 0};
+    /* The first two lines of the diff case are raw only after "--- "/"+++ "
+     * arms the state machine, so every line runs through the callback. */
     MarkdownView v = {0};
-    munit_assert_true(markdown_build(&v, sources[i], 120, NULL, NULL));
+    munit_assert_true(markdown_build(&v, source, 120, literal_callback, &ctx));
     LinkSpan spans[8];
     int count = links_scan(v.text, strlen(v.text), spans, 8);
-    int url_found = 0;
+    int url_count = 0;
     for (int s = 0; s < count; s++) {
       if (has_url_prefix(v.text + spans[s].start, spans[s].end - spans[s].start)) {
         munit_assert_int(spans[s].kind, ==, LINK_URL);
-        /* Style comes from the rendered view: block sample text is literal,
-         * yet the URL is still clickable. */
         int style = v.styles[spans[s].start];
+        munit_assert_int(style & MARKDOWN_LITERAL, !=, 0);
+        munit_assert_int(style & MARKDOWN_CODE_INLINE, ==, 0);
+        /* Sample text is literal, yet the URL is still clickable. */
         munit_assert_int(links_allowed(&spans[s], style), ==, 1);
-        url_found = 1;
+        url_count++;
       }
     }
-    munit_assert_int(url_found, ==, 1);
+    munit_assert_int(url_count, ==, i == 2 ? 2 : 1);
     markdown_free(&v);
   }
   return MUNIT_OK;
@@ -174,6 +241,14 @@ static MunitResult test_rejects_unknown_targets(const MunitParameter params[],
   munit_assert_int(links_open("/definitely/not/here.txt", 23, LINK_PATH, NULL,
                               error, sizeof(error)), ==, 0);
   munit_assert_string_equal(error, "Path not found");
+  /* A prefix token ("URL=") or a wrapper ("<") never smuggles a non-web
+   * scheme past the check. */
+  munit_assert_int(links_open("URL=file:///etc/passwd", 21, LINK_URL, NULL, error,
+                              sizeof(error)), ==, 0);
+  munit_assert_string_equal(error, "Not a web link");
+  munit_assert_int(links_open("ftp://example.com/x", 18, LINK_URL, NULL, error,
+                              sizeof(error)), ==, 0);
+  munit_assert_string_equal(error, "Not a web link");
   return MUNIT_OK;
 }
 
@@ -181,6 +256,7 @@ static MunitTest tests[] = {
     {"/scans_urls", test_scans_urls, NULL, NULL, MUNIT_TEST_OPTION_NONE, NULL},
     {"/scans_paths", test_scans_paths, NULL, NULL, MUNIT_TEST_OPTION_NONE, NULL},
     {"/rejects_non_paths", test_rejects_labelled_paths_and_non_paths, NULL, NULL, MUNIT_TEST_OPTION_NONE, NULL},
+    {"/scans_prefixed_urls", test_scans_prefixed_urls, NULL, NULL, MUNIT_TEST_OPTION_NONE, NULL},
     {"/code_spans", test_code_spans, NULL, NULL, MUNIT_TEST_OPTION_NONE, NULL},
     {"/urls_clickable_in_sample_text", test_urls_clickable_in_sample_text, NULL, NULL, MUNIT_TEST_OPTION_NONE, NULL},
     {"/find_by_offset", test_find_by_offset, NULL, NULL, MUNIT_TEST_OPTION_NONE, NULL},
