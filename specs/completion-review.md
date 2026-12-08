@@ -48,7 +48,9 @@ natural-language classifier guesses intent. After a review has requested
 repairs, terminal prose without the completion handshake stops with
 blocked/unconfirmed acceptance; it cannot silently bypass re-review. A valid
 request must be the sole tool call, with only status and nonblank text (at most
-128 KiB, no NUL). Successful tests and the number of changed files do not bypass
+128 KiB, no NUL). Rejected calls return a paired tool result explaining the
+argument or single-call error so the model can correct it in the next request.
+Successful tests and the number of changed files do not bypass
 review. Disabled review retains ordinary completion and does not add a reviewer.
 
 Boolean `true` enables defaults; a table enables review unless `enabled=false`:

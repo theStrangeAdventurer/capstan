@@ -425,13 +425,15 @@ function M.stream(provider, on_result, initial_prompt_tokens, run_opts)
                 if not tool_calls_accum[idx] then
                     tool_calls_accum[idx] = {id = "", name = "", arguments = ""}
                 end
-                if tc.id then tool_calls_accum[idx].id = tc.id end
-                if tc["function"] then
-                    if tc["function"].name then
-                        tool_calls_accum[idx].name = tool_calls_accum[idx].name .. tc["function"].name
-                    end
-                    if tc["function"].arguments then
-                        tool_calls_accum[idx].arguments = tool_calls_accum[idx].arguments .. tc["function"].arguments
+                local call = tool_calls_accum[idx]
+                if type(tc.id) == "string" then call.id = tc.id end
+                local fn = tc["function"]
+                if type(fn) == "table" then
+                    if type(fn.name) == "string" then call.name = call.name .. fn.name end
+                    if type(fn.arguments) == "string" then
+                        call.arguments = call.arguments .. fn.arguments
+                    elseif fn.arguments ~= nil then
+                        call.invalid_arguments = true
                     end
                 end
                 logging.debug("stream", string.format(
@@ -603,8 +605,9 @@ function M.stream(provider, on_result, initial_prompt_tokens, run_opts)
             local final_calls = {}
             local incomplete_calls = 0
             for _, tc in pairs(tool_calls_accum) do
-                if tc.id ~= "" and tc.name ~= "" and tc.arguments ~= "" then
-                    tc.name = tc.name:match("^%s*(.-)%s*$")
+                tc.name = tc.name:match("^%s*(.-)%s*$")
+                if tc.id ~= "" and tc.name ~= "" then
+                    if tc.invalid_arguments then tc.arguments = "" end
                     table.insert(final_calls, tc)
                     logging.runtime_log("stream", string.format(
                         "tool_final id=%s name=%s args=%s",

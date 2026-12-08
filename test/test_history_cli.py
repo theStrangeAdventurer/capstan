@@ -42,10 +42,23 @@ with tempfile.TemporaryDirectory(prefix='capstan-history-') as directory:
                               '--no-mcp', '--no-wiki', '--yolo', '--json'],
                              cwd=root, env=env, capture_output=True, text=True, timeout=30)
         assert run.returncode == 0, (run.stdout, run.stderr)
+        if prompt == 'inspect':
+            session, = (root / '.state/capstan/sessions').rglob('*.jsonl')
+            records = [json.loads(line) for line in session.read_text().splitlines()]
+            chunk, = (record for record in records if record.get('type') == 'model_history_chunk')
+            history = json.loads(chunk['data'])
+            history[0]['tool_calls'].append({'id': 'interrupted', 'type': 'function',
+                'function': {'name': 'request_completion', 'arguments': '{"text":"bad "quote""}'}})
+            chunk['data'] = json.dumps(history)
+            session.write_text(''.join(json.dumps(record) + '\n' for record in records))
     assert len(requests) == 3, len(requests)
     messages = requests[2]['messages']
     assert any(m.get('tool_call_id') == 'persisted-call' and 'evidence-42' in m['content'] for m in messages)
     assert any(any(c['id'] == 'persisted-call' for c in m.get('tool_calls', [])) for m in messages)
+    assert any(m.get('tool_call_id') == 'interrupted' and 'No result was recorded' in m['content']
+               for m in messages)
+    assert any(c['id'] == 'interrupted' and c['function']['arguments'] == '{}'
+               for m in messages for c in m.get('tool_calls', []))
     assert sum(m.get('content') == 'Finished fixture.' for m in messages) == 1
     server.shutdown()
 print('CLI structured history survives process restart')

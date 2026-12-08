@@ -9,12 +9,12 @@ local plugin = {
 plugin.tool = {
     name = 'request_completion',
     permission = false,
-    description = 'Finish the turn or request a review. Use ready when a requested task is finished; it returns your final answer and never starts a review. Use review ONLY when the user explicitly asks you to review a result or changes; put the review scope in text. Review runs in the background and its findings are reported back to you later. Use question when task completion needs user input, or blocked when work cannot proceed. For ordinary conversation, clarifications and progress updates, reply directly in text, even if you used tools to answer. Tool usage and plain terminal text never trigger review automatically.',
+    description = 'Call this tool alone, after all other tools finish. Pass exactly two fields: status and nonblank text. Example: {"status":"ready","text":"Fixed the parser and ran its tests."} Use ready for the final answer to a completed task. Use review only when the user explicitly asks for a review, and describe its scope in text. Use question to ask for required input, or blocked to explain why work cannot continue. For ordinary conversation and progress updates, reply in text.',
     parameters = {
         type = 'object',
         properties = {
             status = {type = 'string', enum = {'ready', 'review', 'question', 'blocked'}},
-            text = {type = 'string', description = 'Final answer (ready), review scope (review), question, or blocker explanation'},
+            text = {type = 'string', minLength = 1, description = 'Nonblank final answer, review scope, question, or blocker explanation. Limit: 128 KiB.'},
         },
         required = {'status', 'text'},
         additionalProperties = false,

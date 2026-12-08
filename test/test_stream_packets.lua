@@ -70,6 +70,15 @@ assert(r.ok == false and r.error_category == 'provider' and r.metrics.upstream_p
 for _, bad in ipairs({'data: null', 'data: 42', 'data: "bad"', 'data: {', 'data: [DONE]'}) do
     assert(stream.parse_sse_event(bad) == nil)
 end
+-- A complete identity with missing or non-string arguments reaches the
+-- dispatcher as invalid instead of aborting stream parsing or executing {}.
+for _, value in ipairs({false, {}, ''}) do
+    local args = value and value or nil
+    local malformed = {choices={{delta={tool_calls={{index=0, id='bad',
+        ['function']={name='probe', arguments=args}}}}}}}
+    local result = collect(packet(malformed) .. '\n\n', true)
+    assert(#result.tool_calls==1 and result.tool_calls[1].arguments=='')
+end
 -- Routing is configured once and copied per request, with full replacement.
 local config = require('agent.provider_config')
 local providers = config.build().providers

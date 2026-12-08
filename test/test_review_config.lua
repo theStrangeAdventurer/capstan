@@ -74,3 +74,42 @@ local _, _, ok = plugin.handler(nil)
 assert(ok == false)
 _G.agent_entry, _G.agent = old_entry, old_agent
 print('review config: defaults, validation, depth isolation and completion tool contract passed')
+
+local tools = require('agent.tools')
+local tool = tools.completion_tool()
+assert(tool['function'].description:find('Call this tool alone',1,true))
+local accepted, continuation
+local context = {silent_tools=true, request_completion=function(text, status)
+    accepted = {text=text,status=status}
+end}
+local function invoke(calls, available, ctx)
+    continuation = nil
+    tools.handle_tool_calls({}, available or {tool}, calls, '', function(messages)
+        continuation = messages
+    end, ctx or context)
+    return continuation
+end
+local function call(args)
+    return {name='request_completion',id='completion',arguments=args}
+end
+local function rejects(args, diagnostic, extra)
+    accepted = nil
+    local calls = {call(args)}
+    if extra then calls[2] = {name='unknown',id='other',arguments='{}'} end
+    local messages = assert(invoke(calls))
+    assert(not accepted and messages[2].role=='tool' and messages[2].tool_call_id=='completion')
+    assert(messages[2].content:find(diagnostic,1,true), messages[2].content)
+    assert(messages[2].content:find('Retry as a single request_completion call',1,true))
+    return messages
+end
+rejects('{"status":"final","text":"Done"}','status must be one of ready')
+rejects('{"status":"ready","text":{"answer":"Done"}}','text must be a nonblank string')
+rejects('{"status":"ready","text":"Done","extra":true}','Only status and text')
+local messages = rejects('{"status":"ready","text":"Done"}','after all other tools have finished',true)
+assert(messages[3].tool_call_id=='other')
+assert(rejects('{broken','Invalid JSON arguments')[1].tool_calls[1]['function'].arguments=='{}')
+assert(not invoke({call('{"status":"ready","text":"Done"}')}))
+assert(accepted.status=='ready' and accepted.text=='Done')
+local disabled = assert(invoke({call('{"status":"ready","text":"Done"}')},{},{silent_tools=true}))
+assert(disabled[2].content:find('Reply directly in text',1,true))
+print('completion tool: corrective history and valid retry passed')

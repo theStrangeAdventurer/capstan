@@ -222,7 +222,7 @@ local function parse_unicode_escape(s)
 end
 
 
-local function parse_string(str, i)
+local function parse_string(str, i, strict)
 	local res = ""
 	local j = i + 1
 	local k = j
@@ -240,6 +240,14 @@ local function parse_string(str, i)
 				local hex = str:match("^[dD][89aAbB]%x%x\\u%x%x%x%x", j + 1)
 					or str:match("^%x%x%x%x", j + 1)
 					or decode_error(str, j - 1, "invalid unicode escape in string")
+				if strict then
+					local first = tonumber(hex:sub(1, 4), 16)
+					local second = tonumber(hex:sub(7, 10), 16)
+					if first >= 0xd800 and first <= 0xdfff and
+					   not (first <= 0xdbff and second and second >= 0xdc00 and second <= 0xdfff) then
+						decode_error(str, j - 1, "invalid unicode surrogate")
+					end
+				end
 				res = res .. parse_unicode_escape(hex)
 				j = j + #hex
 			else
@@ -261,10 +269,17 @@ local function parse_string(str, i)
 end
 
 
-local function parse_number(str, i)
+local function parse_number(str, i, strict)
 	local x = next_char(str, i, delim_chars)
 	local s = str:sub(i, x - 1)
 	local n = tonumber(s)
+	if strict then
+		local mantissa = s:match("^(.+)[eE][+-]?%d+$") or s
+		local integer = mantissa:match("^(-?%d+)%.%d+$") or mantissa:match("^(-?%d+)$")
+		if not integer or integer:match("^-?0%d") or n == math.huge or n == -math.huge then
+			decode_error(str, i, "invalid JSON number")
+		end
+	end
 	if not n then
 		decode_error(str, i, "invalid number '" .. s .. "'")
 	end
@@ -282,7 +297,7 @@ local function parse_literal(str, i)
 end
 
 
-local function parse_array(str, i)
+local function parse_array(str, i, strict)
 	local res = json.array({})
 	local n = 1
 	i = i + 1
@@ -291,11 +306,12 @@ local function parse_array(str, i)
 		i = next_char(str, i, space_chars, true)
 		-- Empty / end of array?
 		if str:sub(i, i) == "]" then
+			if strict and n > 1 then decode_error(str, i, "trailing comma") end
 			i = i + 1
 			break
 		end
 		-- Read token
-		x, i = parse(str, i)
+		x, i = parse(str, i, strict)
 		res[n] = x
 		n = n + 1
 		-- Next token
@@ -309,14 +325,16 @@ local function parse_array(str, i)
 end
 
 
-local function parse_object(str, i)
+local function parse_object(str, i, strict)
 	local res = {}
+	local seen = strict and {}
 	i = i + 1
 	while 1 do
 		local key, val
 		i = next_char(str, i, space_chars, true)
 		-- Empty / end of object?
 		if str:sub(i, i) == "}" then
+			if strict and next(seen) then decode_error(str, i, "trailing comma") end
 			i = i + 1
 			break
 		end
@@ -324,7 +342,11 @@ local function parse_object(str, i)
 		if str:sub(i, i) ~= '"' then
 			decode_error(str, i, "expected string for key")
 		end
-		key, i = parse(str, i)
+		key, i = parse(str, i, strict)
+		if seen then
+			if seen[key] then decode_error(str, i, "duplicate object key") end
+			seen[key] = true
+		end
 		-- Read ':' delimiter
 		i = next_char(str, i, space_chars, true)
 		if str:sub(i, i) ~= ":" then
@@ -332,7 +354,7 @@ local function parse_object(str, i)
 		end
 		i = next_char(str, i + 1, space_chars, true)
 		-- Read value
-		val, i = parse(str, i)
+		val, i = parse(str, i, strict)
 		-- Set
 		res[key] = val
 		-- Next token
@@ -367,21 +389,22 @@ local char_func_map = {
 }
 
 
-parse = function(str, idx)
+parse = function(str, idx, strict)
 	local chr = str:sub(idx, idx)
 	local f = char_func_map[chr]
 	if f then
-		return f(str, idx)
+		return f(str, idx, strict)
 	end
 	decode_error(str, idx, "unexpected character '" .. chr .. "'")
 end
 
 
-function json.decode(str)
+function json.decode(str, strict)
 	if type(str) ~= "string" then
 		error("expected argument of type string, got " .. type(str))
 	end
-	local res, idx = parse(str, next_char(str, 1, space_chars, true))
+	if strict and not utf8.len(str) then error("invalid UTF-8") end
+	local res, idx = parse(str, next_char(str, 1, space_chars, true), strict)
 	idx = next_char(str, idx, space_chars, true)
 	if idx <= #str then
 		decode_error(str, idx, "trailing garbage")

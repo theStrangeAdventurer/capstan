@@ -410,6 +410,17 @@ produce a `{role="tool"}` diagnostic result with plugin id, source, arguments,
 and traceback; log the failure; and mark the visible tool row with a compact
 error reason instead of throwing through the stream callback.
 
+Tool arguments must be a JSON object encoded as a string. Malformed arguments
+fail before hooks, permission checks or execution. The paired tool result
+instructs the model to retry. The assistant call keeps its ID and uses
+`{}` as a replay-only placeholder for malformed arguments. Restored
+Chat Completions history and outbound requests apply the same check, so a
+malformed historical argument string cannot poison the next request. If a
+saved Chat Completions call is missing a result, replay inserts an explicit
+interruption notice with the matching call ID. The notice leaves completion
+unknown and asks the model to verify state before repeating a mutation.
+This also applies when replaying history for compaction.
+
 Before decoding tool arguments, the runtime strips known provider-leaked tool
 markup such as Minimax/OpenRouter sentinel fragments from the raw JSON argument
 string and from decoded string values. This normalization is intentionally scoped

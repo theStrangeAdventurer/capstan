@@ -5,6 +5,7 @@ local mcp_client = require("agent.mcp")
 local workspace = require("agent.workspace")
 local redact = require("agent.redact")
 local tool_output = require("agent.tool_output")
+local tool_arguments = require("agent.tool_arguments")
 local ui = require("agent.ui")
 local telemetry = require("agent.telemetry")
 
@@ -430,20 +431,14 @@ local function sanitize_tool_value(value, run_ctx)
 end
 
 local function sanitize_tool_arguments(raw, run_ctx)
-    raw = raw or "{}"
     if not should_strip_minimax_tool_markup(run_ctx) then return raw end
     return strip_minimax_tool_markup(raw)
 end
 
 local function decode_tool_arguments(raw, run_ctx)
     local sanitized = sanitize_tool_arguments(raw, run_ctx)
-    local ok, decoded = pcall(json.decode, sanitized)
-    if not ok then
-        return nil, "Invalid JSON arguments: " .. tostring(decoded)
-    end
-    if type(decoded) ~= "table" then
-        return nil, "Invalid tool arguments: expected object"
-    end
+    local decoded, err = tool_arguments.decode(sanitized)
+    if not decoded then return nil, err end
     return sanitize_tool_value(decoded, run_ctx), nil
 end
 
@@ -933,14 +928,33 @@ function M.handle_tool_calls(current_msgs, combined_tools, tool_calls, assistant
     for key,value in pairs(run_ctx or {}) do
         if key~='reviewer' and key~='review_controller' and key~='request_completion' then hook_run[key]=value end
     end
-    if run_ctx and run_ctx.request_completion and #tool_calls==1 and
-        tool_calls[1].name=='request_completion' and tool_available(combined_tools,'request_completion') then
-        local args,err=decode_tool_arguments(tool_calls[1].arguments,run_ctx)
-        if not err and type(args)=='table' and ({ready=true,review=true,question=true,blocked=true})[args.status] and
-            type(args.text)=='string' and #args.text<=128*1024 and args.text:find('%S') and not args.text:find('%z') then
-            local extra=false
-            for key in pairs(args) do if key~='status' and key~='text' then extra=true end end
-            if not extra then return run_ctx.request_completion(args.text,args.status) end
+    local completion_error
+    for _, call in ipairs(tool_calls) do
+        if call.name == 'request_completion' then
+            if not (run_ctx and run_ctx.request_completion and tool_available(combined_tools, call.name)) then
+                completion_error = 'request_completion is unavailable in this turn. Reply directly in text.'
+            elseif #tool_calls ~= 1 then
+                completion_error = 'Call request_completion by itself after all other tools have finished.'
+            else
+                local args, err = decode_tool_arguments(call.arguments, run_ctx)
+                if err then
+                    completion_error = err .. '.'
+                elseif not ({ready=true, review=true, question=true, blocked=true})[args.status] then
+                    completion_error = 'status must be one of ready, review, question, blocked.'
+                elseif type(args.text) ~= 'string' or not args.text:find('%S') or
+                       #args.text > 128*1024 or args.text:find('%z') then
+                    completion_error = 'text must be a nonblank string, at most 128 KiB, without NUL.'
+                else
+                    for key in pairs(args) do
+                        if key ~= 'status' and key ~= 'text' then
+                            completion_error = 'Only status and text are accepted as arguments.'
+                            break
+                        end
+                    end
+                    if not completion_error then return run_ctx.request_completion(args.text, args.status) end
+                end
+            end
+            break
         end
     end
     logging.runtime_log("tools", string.format(
@@ -960,7 +974,7 @@ function M.handle_tool_calls(current_msgs, combined_tools, tool_calls, assistant
             type = "function",
             ["function"] = {
                 name = tc.name,
-                arguments = redacted_tool_arguments(tc.name, tc.arguments),
+                arguments = tool_arguments.replay(redacted_tool_arguments(tc.name, tc.arguments)),
             }
         })
     end
@@ -1073,7 +1087,17 @@ function M.handle_tool_calls(current_msgs, combined_tools, tool_calls, assistant
         end
 
         local body_ok, body_error = xpcall(function()
-        if not tool_available(combined_tools, tc.name) then
+        if tc.name == 'request_completion' then
+            if not start_tool_event(tc.name) then return end
+            error_category = 'invalid_arguments'
+            result_content = 'Completion rejected. ' .. completion_error
+            if run_ctx and run_ctx.request_completion and tool_available(combined_tools, tc.name) then
+                result_content = result_content ..
+                    ' Retry as a single request_completion call with {"status":"ready","text":"Your final answer"} ' ..
+                    'when the task is done. Use review only for an explicitly requested review.'
+            end
+            append_status('\n\n⚙ request_completion: ' .. result_content .. '\n\n')
+        elseif not tool_available(combined_tools, tc.name) then
             if not start_tool_event(tc.name) then return end
             error_category = "tool_unavailable"
             result_content = "Tool " .. tostring(tc.name) .. " is not available in the active profile"
@@ -1085,7 +1109,7 @@ function M.handle_tool_calls(current_msgs, combined_tools, tool_calls, assistant
             if decode_err then
                 if not start_tool_event(tc.name) then return end
                 error_category = "invalid_arguments"
-                result_content = decode_err
+                result_content = decode_err .. ". The tool was not executed. Retry with one JSON object encoded as an arguments string."
                 logging.runtime_log("tool", string.format("invalid_args name=%s error=%s", tc.name, logging.compact(decode_err, 240)))
                 append_status(string.format("\n\n⚙ %s: invalid arguments — error: %s\n\n", tc.name, logging.compact(decode_err, 160)))
             else
