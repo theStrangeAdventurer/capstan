@@ -16,7 +16,7 @@ return {
     acp_capture = {
       endpoint = "http://127.0.0.1:1/v1/chat/completions",
       model = "capture",
-      context_limit = 4096,
+      context_limit = 131072,
     },
   },
   agent = {completion_review = false, max_stream_retries = 0},
@@ -254,7 +254,7 @@ config = f'''return {{
     mcp_capture = {{
       endpoint = "http://127.0.0.1:{port}/v1/chat/completions",
       model = "mcp-model",
-      context_limit = 4096,
+      context_limit = 131072,
     }},
   }},
   agent = {{completion_review = false, max_stream_retries = 0}},
@@ -441,7 +441,7 @@ config = f'''return {{
   provider = "scoped_mcp_capture",
   providers = {{scoped_mcp_capture = {{
     endpoint = "http://127.0.0.1:{port}/v1/chat/completions",
-    model = "scoped-mcp-model", context_limit = 4096,
+    model = "scoped-mcp-model", context_limit = 131072,
   }}}},
   agent = {{completion_review = false, max_stream_retries = 0}},
 }}\n'''
@@ -624,7 +624,7 @@ config = f'''return {{
     permission_capture = {{
       endpoint = "http://127.0.0.1:{port}/v1/chat/completions",
       model = "permission-model",
-      context_limit = 4096,
+      context_limit = 131072,
     }},
   }},
   agent = {{completion_review = false, max_stream_retries = 0}},

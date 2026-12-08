@@ -189,7 +189,9 @@ return {
   never suppress review. The deadline includes queueing, review and repairs;
   the request budget includes reviewer/repair requests and retries.
 - `agent.auto_compact_percent` controls automatic conversation compaction in
-  the interactive TUI. Before an ordinary submission, Capstan estimates the
+  TUI, CLI and ACP. Before each root model request, including tool continuations,
+  Capstan compares the estimate and the latest measured usage with the threshold.
+  The interactive submission gate also estimates the
   complete next prompt, including the system/profile instructions, current
   history, new user text, and available tool schemas. At or above the threshold
   it compacts the existing history first and keeps the new submission in the

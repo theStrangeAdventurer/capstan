@@ -183,6 +183,7 @@
 ---@field output_sink fun(new_segment?: boolean): (fun(text?: string): boolean)? Internal message-bound append; true creates a new assistant segment (e.g. repair resume). Calling the returned sink without text queries validity. History reset invalidates sink.
 ---@field set_profile_info fun(profile: string)
 ---@field set_usage fun(prompt_tokens: integer, completion_tokens: integer, total_tokens: integer, context_limit?: integer)
+---@field get_usage fun(): {total_tokens: integer, context_limit: integer, provider: string?, model: string?}
 ---@field set_thinking fun(active: boolean)
 
 ---Runtime-owned root lifecycle flag, not the independent background queue.

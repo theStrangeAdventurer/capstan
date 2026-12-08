@@ -676,12 +676,20 @@ static MunitResult test_usage_numeric_bounds(const MunitParameter params[], void
   munit_assert_int(usage.total_tokens, ==, 0);
   munit_assert_int(usage.context_limit, ==, 0);
   munit_assert_int(luaL_dostring(L,
-      "agent.set_usage(1200, 300, 1500, 8000)"), ==, LUA_OK);
+      "agent.set_info('fixture', 'original')\n"
+      "agent.set_usage(1200, 300, 1500, 8000)\n"
+      "agent.set_info('fixture', 'other')\n"
+      "local u = agent.get_usage(); assert(u.total_tokens == 1500 and u.context_limit == 8000)\n"
+      "assert(u.provider == 'fixture' and u.model == 'original')"), ==, LUA_OK);
   usage = agent_usage();
   munit_assert_int(usage.prompt_tokens, ==, 1200);
   munit_assert_int(usage.completion_tokens, ==, 300);
   munit_assert_int(usage.total_tokens, ==, 1500);
   munit_assert_int(usage.context_limit, ==, 8000);
+  agent_restore_usage(usage);
+  munit_assert_int(luaL_dostring(L,
+      "local u = agent.get_usage(); assert(u.total_tokens == 1500)\n"
+      "assert(u.provider == nil and u.model == nil)"), ==, LUA_OK);
   agent_reset_usage();
   lua_close(L);
   return MUNIT_OK;

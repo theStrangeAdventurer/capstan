@@ -9,6 +9,7 @@ local utf8_sanitize = require("agent.utf8")
 local stream = require("agent.stream")
 local tokens = require("agent.tokens")
 local tools_runtime = require("agent.tools")
+local tool_arguments = require("agent.tool_arguments")
 local telemetry = require("agent.telemetry")
 local tasks_runtime = require("agent.tasks")
 local ui = require("agent.ui")
@@ -359,7 +360,7 @@ return an empty response.
 ]]
 
 local function completion_review_settings(opts, profile, run_depth)
-    if run_depth > 0 then return review_config.normalize(false) end
+    if run_depth > 0 or opts.purpose == 'compaction' then return review_config.normalize(false) end
     local configured = config_table('agent')
     local value = opts.completion_review
     if value == nil and configured then value=configured.completion_review end
@@ -638,6 +639,103 @@ _G.agent_background_wait_poll = M.wait_background_tick
 _G.agent_close_background_owner = M.close_background_owner
 _G.agent_shutdown_background = M.shutdown_background
 
+local AUTO_COMPACT_DEFAULT_PERCENT = 80
+
+local function auto_compact_percent()
+    local configured = config_table("agent")
+    local value = configured and tonumber(configured.auto_compact_percent)
+    if value == nil then return AUTO_COMPACT_DEFAULT_PERCENT end
+    value = math.floor(value)
+    if value <= 0 then return 0 end
+    return math.min(value, 100)
+end
+
+local compact_instruction = [[
+Compact the conversation above into an operational handoff summary for a coding agent.
+
+Preserve only information needed to continue the work correctly:
+- current user goal and latest instruction overrides;
+- repository/project constraints and conventions;
+- files inspected or changed, with important paths;
+- commands run and verification results;
+- decisions made and why;
+- pending TODOs, blockers, and risks;
+- user changes that must not be reverted.
+
+Do not write a conversational recap. Do not omit concrete file names, model/provider choices, test results, or unresolved work. Use concise Markdown.
+]]
+
+-- Native counters survive a session reload; ignore another model's display.
+local function measured_context(provider, provider_name)
+    if not agent or type(agent.get_usage) ~= "function" then return 0 end
+    local usage = agent.get_usage()
+    if (usage.provider and usage.provider ~= provider_name) or
+       (usage.model and usage.model ~= provider.model) or
+       usage.context_limit ~= provider.context_limit then return 0 end
+    return tonumber(usage.total_tokens) or 0
+end
+
+-- A large tool response can put even the summarizer over the provider limit.
+-- Keep bounded excerpts in one transcript so no tool call/result pair is split.
+local function bound_compact_input(messages, context_limit, occupied)
+    local estimate = tokens.estimate_messages_tokens(messages)
+    local fraction = occupied >= context_limit * 0.9 and 0.5 or 0.75
+    if estimate <= context_limit * fraction then return messages end
+
+    local instructions, transcript = {}, {}
+    for _, message in ipairs(messages) do
+        if message.role == 'system' or message.role == 'developer' then
+            instructions[#instructions + 1] = message
+        end
+    end
+    -- Use a byte budget for excerpts to leave room for provider tokenization,
+    -- chat template overhead, and the summary response.
+    local notice = 'Summarize these excerpts from the conversation. Some history was omitted for size.\n'
+    local budget = math.floor(context_limit / 2) -
+        tokens.estimate_messages_tokens(instructions) - #notice - #compact_instruction
+    if budget < 64 then return nil end
+    local per_message = math.max(32, math.floor(budget / 4))
+    local remaining = budget
+    for i = #messages, 1, -1 do
+        local message = messages[i]
+        if message.role ~= 'system' and message.role ~= 'developer' and
+           not (i == #messages and message.content == compact_instruction) then
+            local prefix = '\n' .. message.role .. ': '
+            if remaining <= #prefix then break end
+            local limit = math.min(per_message, remaining - #prefix)
+            local content = message.content
+            if type(content) == 'table' then
+                local parts, bytes = {}, 0
+                for _, part in ipairs(content) do
+                    if type(part) == 'table' and part.type == 'text' and type(part.text) == 'string' then
+                        parts[#parts + 1] = part.text:sub(1, limit - bytes)
+                        bytes = bytes + #parts[#parts]
+                        if bytes >= limit then break end
+                    end
+                end
+                content = table.concat(parts)
+            end
+            content = type(content) == 'string' and content or ''
+            if #content > limit then
+                local last = limit
+                while last > 0 and (content:byte(last + 1) & 0xC0) == 0x80 do
+                    last = last - 1
+                end
+                content = content:sub(1, last)
+            end
+            if content ~= '' then
+                transcript[#transcript + 1] = prefix .. content
+                remaining = remaining - #prefix - #content
+            end
+        end
+    end
+    local ordered = {notice}
+    for i = #transcript, 1, -1 do ordered[#ordered + 1] = transcript[i] end
+    ordered[#ordered + 1] = '\n\n' .. compact_instruction
+    instructions[#instructions + 1] = {role='user', content=table.concat(ordered)}
+    return instructions
+end
+
 -- Full agent run: build messages, stream LLM response, handle tool_calls recursively.
 local function run_impl(opts, callbacks, run_span)
     opts = opts or {}
@@ -699,6 +797,10 @@ local function run_impl(opts, callbacks, run_span)
         hook_opts.account_id = account
         hook_opts.provider_snapshot = deep_copy(active)
     end
+    models.ensure_context_limit(active)
+    local occupied_tokens = not opts.background and (tonumber(opts.depth) or 0) == 0 and
+        measured_context(active, provider_name) or 0
+    local previous_estimate = 0
     local effort = effective_reasoning_effort(active, opts, provider_name ~= "openai_siwc" and profile or nil)
     if opts.update_status ~= false then
         agent.set_info(provider_name, active.model, effort or "default")
@@ -759,6 +861,7 @@ local function run_impl(opts, callbacks, run_span)
     })
     combined_tools = tools_ctx.tools or combined_tools
     combined_tools = profiles.filter_tools(combined_tools, profile)
+    if opts.purpose == 'compaction' then combined_tools = {} end
     local filtered={}
     for _,tool in ipairs(combined_tools) do
         if tool['function'].name~='request_completion' then filtered[#filtered+1]=tool end
@@ -824,14 +927,21 @@ local function run_impl(opts, callbacks, run_span)
         permission_scope = yolo_scope
     end
 
+    local compacted_message
     local initial_history = {}
-    for _, message in ipairs(msgs) do initial_history[message] = true end
+    local conversation_messages = 0
+    for _, message in ipairs(msgs) do
+        initial_history[message] = true
+        if message.role ~= 'system' and message.role ~= 'developer' then
+            conversation_messages = conversation_messages + 1
+        end
+    end
     local function publish_history(current_msgs, text)
         if not callbacks.on_history then return end
         local excluded = {}
         if task_message then excluded[task_message] = true end
         if review_state_message then excluded[review_state_message] = true end
-        local encoded = require('agent.history').encode(current_msgs or msgs, initial_history, excluded, text)
+        local encoded = require('agent.history').encode(current_msgs or msgs, initial_history, excluded, text, compacted_message)
         if encoded then callbacks.on_history(encoded) end
     end
     local function finish(result)
@@ -848,7 +958,7 @@ local function run_impl(opts, callbacks, run_span)
     local finished = false
 
     local function is_cancelled()
-        if run_span.ended then return true end
+        if run_span.ended or opts.cancelling then return true end
         if type(opts.is_cancelled) ~= "function" then return false end
         local ok, cancelled = pcall(opts.is_cancelled)
         return not ok or cancelled == true
@@ -915,6 +1025,97 @@ local function run_impl(opts, callbacks, run_span)
         if is_cancelled() then
             finished = true
             finish({ok = false, error = "cancelled", text = "", messages = current_msgs})
+            return
+        end
+        local estimate = tokens.estimate_messages_tokens(current_msgs, tools)
+        local threshold = auto_compact_percent()
+        local occupied = math.max(estimate, occupied_tokens +
+            (previous_estimate > 0 and math.max(0, estimate - previous_estimate) or 0))
+        if opts.purpose ~= 'compaction' and
+           opts.purpose ~= 'title' and not reviewer and not opts.background and
+           (turns > 0 or conversation_messages > 1 or occupied_tokens > 0) and
+           run_depth == 0 and threshold > 0 and (active.context_limit or 0) > 0 and
+           occupied * 100 >= active.context_limit * threshold then
+            logging.runtime_log('compact', string.format(
+                'cycle_check occupied=%d context_limit=%d threshold=%d trigger=true',
+                occupied, active.context_limit, threshold))
+            local summary_messages, latest_user = {}, nil
+            for _, message in ipairs(current_msgs) do
+                if message.role ~= 'system' and message.role ~= 'developer' then
+                    summary_messages[#summary_messages + 1] = message
+                    if message.role == 'user' then latest_user = message end
+                end
+            end
+            summary_messages[#summary_messages + 1] = {role='user', content=compact_instruction}
+            local child = copy_table(opts)
+            child.messages, child.tools = summary_messages, {}
+            child.provider, child.provider_snapshot = provider_name, deep_copy(active)
+            child.purpose, child.depth = 'compaction', run_depth + 1
+            child.compaction_occupied = occupied
+            child.telemetry_parent = run_span
+            child.completion_review = false
+            child.max_turns, child.silent_tools = 1, true
+            child.update_status, child.update_usage = false, false
+            child.skip_after_agent_turn, child.checkpoint_model_history = true, nil
+            child.review_budget, child.review_cleanup = review_budget, nil
+            child.is_cancelled = function()
+                return is_cancelled() or guard_duration_error(guard) ~= nil
+            end
+            if agent.set_activity then agent.set_activity('Compacting') end
+            local completed = false
+            local _, _, cancel_compact = M.run(child, {
+                on_text = function() end,
+                on_done = function(result)
+                    completed = true
+                    opts.compact_cancel = nil
+                    if finished or run_span.ended then return end
+                    if agent.set_activity then agent.set_activity(nil) end
+                    if is_cancelled() then
+                        finished = true
+                        finish({ok=false, cancelled=true, error='cancelled', text='', messages=current_msgs})
+                        return
+                    end
+                    local summary = result and result.ok ~= false and result.text or ''
+                    summary = summary:gsub('^%s+', ''):gsub('%s+$', '')
+                    if summary == '' then
+                        stop_run('Automatic compaction failed: ' ..
+                            tostring(result and result.error or 'empty summary'),
+                            current_msgs, 'compaction')
+                        return
+                    end
+                    local retained = {}
+                    for _, message in ipairs(current_msgs) do
+                        if message.role == 'system' or message.role == 'developer' then
+                            retained[#retained + 1] = message
+                            initial_history[message] = true
+                        end
+                    end
+                    local summary_message = {role='user', content=
+                        'Previous conversation was compacted. Continue from this state:\n\n' .. summary}
+                    retained[#retained + 1] = summary_message
+                    if latest_user then
+                        retained[#retained + 1] = {role='user', content=latest_user.content}
+                    end
+                    -- An oversized summary must not cause an endless compact loop.
+                    if tokens.estimate_messages_tokens(retained, tools) * 100 >=
+                       active.context_limit * threshold then
+                        stop_run('Compacted context still exceeds the automatic compaction threshold',
+                            current_msgs, 'compaction')
+                        return
+                    end
+                    compacted_message = summary_message
+                    for i = #current_msgs, 1, -1 do current_msgs[i] = nil end
+                    for i, message in ipairs(retained) do current_msgs[i] = message end
+                    occupied_tokens, previous_estimate = 0, 0
+                    logging.runtime_log('compact', 'cycle_complete resumed=true')
+                    if opts.update_usage ~= false and agent.set_usage then
+                        local used = tokens.estimate_messages_tokens(current_msgs, tools)
+                        agent.set_usage(used, 0, used, active.context_limit)
+                    end
+                    continue_agent_cycle(current_msgs, tools, cycle_kind)
+                end,
+            })
+            if not completed then opts.compact_cancel = cancel_compact end
             return
         end
         turns = turns + 1
@@ -1149,6 +1350,13 @@ the blocker through request_completion.]]})
                 return
             end
 
+            local usage = result.metrics and result.metrics.usage
+            if usage then
+                occupied_tokens = tonumber(usage.total_tokens) or
+                    ((tonumber(usage.prompt_tokens) or 0) + (tonumber(usage.completion_tokens) or 0))
+                previous_estimate = tokens.estimate_messages_tokens(current_msgs, tools)
+            end
+
             if provider_name == "openai_siwc" then
                 local native, message = require('agent.siwc_history').stamp(result.native_output, active.account_id)
                 if not native then stop_run(message, current_msgs, "protocol"); return end
@@ -1343,6 +1551,21 @@ the blocker through request_completion.]]})
             request.tools = #restricted > 0 and restricted or nil
             request.tool_choice = #restricted > 0 and 'auto' or nil
         end
+        if opts.purpose == 'compaction' then
+            request.tools, request.tool_choice = nil, nil
+            local limit = active.context_limit or 0
+            if limit > 0 then
+                local candidate = bound_compact_input(request.messages, limit,
+                    opts.compaction_occupied or occupied_tokens)
+                if not candidate then
+                    stop_run('System instructions leave no room for compaction', current_msgs, 'compaction')
+                    return
+                end
+                request.messages = candidate
+                local reserve = math.max(1, math.min(8192, math.floor(limit / 8)))
+                request.max_tokens = math.min(tonumber(request.max_tokens) or reserve, reserve)
+            end
+        end
         local endpoint = request_ctx.endpoint or active.endpoint
         if request_ctx.error then
             local message = tostring(request_ctx.error)
@@ -1369,6 +1592,9 @@ the blocker through request_completion.]]})
             end
         end
         local siwc_registry
+        if provider_name ~= "openai_siwc" then
+            request.messages = tool_arguments.replay_history(request.messages)
+        end
         if provider_name == "openai_siwc" then
             if endpoint ~= "https://api.openai.com/v1/responses" or
                 active.endpoint ~= "https://api.openai.com/v1/responses" then
@@ -1626,6 +1852,12 @@ function M.run(opts, callbacks)
         if settled then return end
         dispatch_context(opts, function()
             if settled then return end
+            opts.cancelling = true
+            if opts.compact_cancel then
+                local cancel_compact = opts.compact_cancel
+                opts.compact_cancel = nil
+                cancel_compact()
+            end
             if opts.transport_id then
                 cancelled_transports[#cancelled_transports + 1] = opts.transport_id
                 opts.transport_id = nil
@@ -1820,17 +2052,6 @@ _G.capstan.mcp = {
 
 publish_agent_status()
 
-local AUTO_COMPACT_DEFAULT_PERCENT = 80
-
-local function auto_compact_percent()
-    local configured = config_table("agent")
-    local value = configured and tonumber(configured.auto_compact_percent)
-    if value == nil then return AUTO_COMPACT_DEFAULT_PERCENT end
-    value = math.floor(value)
-    if value <= 0 then return 0 end
-    return math.min(value, 100)
-end
-
 -- Called by the TUI dispatcher before it appends a new user submission. This
 -- mirrors the normal request's system/profile/tool assembly without running
 -- user hooks, which must not gain an extra side-effecting invocation merely
@@ -1869,6 +2090,7 @@ _G.should_auto_compact = function(messages, additional_text)
     request_tools = profiles.filter_tools(request_tools, profile)
     local estimated_tokens =
         tokens.estimate_messages_tokens(request_messages, request_tools)
+    estimated_tokens = math.max(estimated_tokens, measured_context(active, provider_name))
     local percent = estimated_tokens * 100 / context_limit
     local trigger = percent >= threshold
     logging.runtime_log("compact", string.format(
@@ -1881,21 +2103,6 @@ _G.should_auto_compact = function(messages, additional_text)
     ))
     return trigger, estimated_tokens, context_limit, threshold
 end
-
-local compact_instruction = [[
-Compact the conversation above into an operational handoff summary for a coding agent.
-
-Preserve only information needed to continue the work correctly:
-- current user goal and latest instruction overrides;
-- repository/project constraints and conventions;
-- files inspected or changed, with important paths;
-- commands run and verification results;
-- decisions made and why;
-- pending TODOs, blockers, and risks;
-- user changes that must not be reverted.
-
-Do not write a conversational recap. Do not omit concrete file names, model/provider choices, test results, or unresolved work. Use concise Markdown.
-]]
 
 local function compact_run_options(messages)
     local compact_messages = {}
@@ -1958,6 +2165,8 @@ _G.compact_entry = function(messages)
                 return
             end
             agent.replace_compacted_context(text)
+            -- The provider counters describe the discarded history.
+            agent.set_usage(0, 0, 0, 0)
             agent.finish_run(run_context, session_id)
         end,
     })

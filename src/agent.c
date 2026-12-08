@@ -85,6 +85,8 @@ int agent_root_pending(lua_State *L) {
   return pending;
 }
 static UsageStats g_usage = {0};
+static char *g_usage_provider = NULL;
+static char *g_usage_model = NULL;
 
 void agent_set_thinking(int active) { g_thinking = active; }
 int  agent_is_thinking(void)      { return g_thinking; }
@@ -251,8 +253,13 @@ const char *agent_provider_model(void) { return g_provider_model; }
 const char *agent_reasoning_effort(void) { return g_reasoning_effort; }
 const char *agent_profile_name(void) { return g_profile_name; }
 UsageStats agent_usage(void) { return g_usage; }
-void agent_restore_usage(UsageStats usage) { g_usage = usage; }
-void agent_reset_usage(void) { g_usage = (UsageStats){0, 0, 0, 0}; }
+void agent_restore_usage(UsageStats usage) {
+  g_usage = usage;
+  free(g_usage_provider);
+  free(g_usage_model);
+  g_usage_provider = g_usage_model = NULL;
+}
+void agent_reset_usage(void) { agent_restore_usage((UsageStats){0, 0, 0, 0}); }
 
 /* UI/session counters use int. Clamp before conversion so an oversized
  * provider measurement cannot wrap or abort an otherwise valid stream. */
@@ -268,7 +275,25 @@ static int l_agent_set_usage(lua_State *L) {
       usage_argument(L, 1), usage_argument(L, 2),
       usage_argument(L, 3), usage_argument(L, 4)};
   g_usage = usage;
+  free(g_usage_provider);
+  free(g_usage_model);
+  g_usage_provider = g_provider_name ? my_strdup(g_provider_name) : NULL;
+  g_usage_model = g_provider_model ? my_strdup(g_provider_model) : NULL;
   return 0;
+}
+
+static int l_agent_get_usage(lua_State *L) {
+  lua_newtable(L);
+  lua_pushinteger(L, g_usage.total_tokens > 0 ? g_usage.total_tokens :
+                  (lua_Integer)g_usage.prompt_tokens + g_usage.completion_tokens);
+  lua_setfield(L, -2, "total_tokens");
+  lua_pushinteger(L, g_usage.context_limit);
+  lua_setfield(L, -2, "context_limit");
+  lua_pushstring(L, g_usage_provider);
+  lua_setfield(L, -2, "provider");
+  lua_pushstring(L, g_usage_model);
+  lua_setfield(L, -2, "model");
+  return 1;
 }
 
 static Message *find_last_message_by_role(MessageRole role) {
@@ -612,6 +637,8 @@ void agent_init(lua_State *L) {
   lua_setfield(L, -2, "set_activity");
   lua_pushcfunction(L, l_agent_set_usage);
   lua_setfield(L, -2, "set_usage");
+  lua_pushcfunction(L, l_agent_get_usage);
+  lua_setfield(L, -2, "get_usage");
   lua_pushcfunction(L, l_agent_replace_compacted_context);
   lua_setfield(L, -2, "replace_compacted_context");
   lua_setglobal(L, "agent");

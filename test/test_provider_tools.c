@@ -3117,6 +3117,13 @@ static MunitResult test_compact_uses_active_model_and_replaces_history(
   add_message(user, user, MSG_USER);
   add_message(assistant, assistant, MSG_AGENT);
 
+  rc = luaL_dostring(L,
+      "local json = require('vendor.rxi.json')\n"
+      "assert(agent.history_sink()(json.encode({{role='assistant', content='I changed files', "
+      "tool_calls={{id='interrupted', type='function', ['function']={name='request_completion', "
+      "arguments='{broken'}}}}})))");
+  munit_assert_int(rc, ==, LUA_OK);
+
   agent_compact(L);
   munit_assert_true(agent_is_running());
   munit_assert_int(stream_callback_ref, !=, LUA_NOREF);
@@ -3124,6 +3131,11 @@ static MunitResult test_compact_uses_active_model_and_replaces_history(
   munit_assert_null(strstr(captured_body, "weak/model"));
   munit_assert_true(strstr(captured_body, "\"tools\"") == NULL);
   munit_assert_true(strstr(captured_body, "operational handoff summary") != NULL);
+  munit_assert_not_null(strstr(captured_body, "\"tool_call_id\":\"interrupted\""));
+  munit_assert_not_null(strstr(captured_body, "No result was recorded"));
+  munit_assert_not_null(strstr(captured_body, "\"arguments\":\"{}\""));
+  munit_assert_null(strstr(captured_body, "{broken"));
+
 
   send_text_done(L, "Goal: continue compact work");
 
@@ -3260,6 +3272,16 @@ static MunitResult test_auto_compact_estimates_pending_request_and_can_disable(
   munit_assert_true(strstr(captured_logs,
                            "[compact] auto_check estimated_tokens=") != NULL);
   munit_assert_true(strstr(captured_logs, "threshold=1 trigger=true") != NULL);
+
+  rc = luaL_dostring(L,
+      "capstan.config.agent.auto_compact_percent = 80\n"
+      "saved_get_usage = agent.get_usage\n"
+      "agent.get_usage = function() return {provider='openrouter', model='config/model', "
+      "total_tokens=130277, context_limit=100000} end\n");
+  munit_assert_int(rc, ==, LUA_OK);
+  munit_assert_true(agent_should_auto_compact(L, ""));
+  rc = luaL_dostring(L, "agent.get_usage = saved_get_usage");
+  munit_assert_int(rc, ==, LUA_OK);
 
   rc = luaL_dostring(L, "capstan.config.agent.auto_compact_percent = 0");
   munit_assert_int(rc, ==, LUA_OK);
@@ -5509,7 +5531,18 @@ static MunitResult test_invalid_tool_arguments_skip_permission(
   munit_assert_string_equal(captured_permit_tool, "");
   munit_assert_true(strstr(captured_logs, "[tool] invalid_args name=fetch") != NULL);
   munit_assert_true(strstr(captured_body, "\"role\":\"tool\"") != NULL);
+  munit_assert_not_null(strstr(captured_body, "\"arguments\":\"{}\""));
+  munit_assert_null(strstr(captured_body, "{bad json"));
+  munit_assert_not_null(strstr(captured_body, "\"tool_call_id\":\"call_bad\""));
+  munit_assert_not_null(strstr(captured_body, "The tool was not executed"));
+
   munit_assert_true(strstr(captured_body, "Invalid JSON arguments") != NULL);
+  set_permit_decision("allow");
+  send_tool_call(L, "call_retry", "fetch",
+                 "{\\\"url\\\":\\\"https://example.com\\\"}");
+  munit_assert_not_null(strstr(captured_body, "\"tool_call_id\":\"call_retry\""));
+  munit_assert_not_null(strstr(captured_body, "\"content\":\"llm\""));
+
 
   reset_captures(L);
   lua_close(L);

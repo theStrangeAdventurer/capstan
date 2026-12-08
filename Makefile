@@ -31,7 +31,7 @@ TEST_SRCS = src/terminal_title.c test/test_terminal_title.c src/otlp_wire.c test
 
 CORE_PLUGIN_ASSETS = plugins/openai_siwc.lua plugins/file.lua plugins/file_write.lua plugins/file_edit.lua plugins/shell.lua plugins/fetch.lua plugins/logs.lua plugins/skills.lua plugins/wiki.lua plugins/models.lua plugins/info.lua plugins/mcp.lua plugins/plan.lua plugins/implement.lua plugins/auth.lua plugins/logout.lua plugins/connect.lua plugins/vcs.lua plugins/tasks.lua plugins/issues.lua plugins/completion_review.lua plugins/show.lua plugins/processes.lua plugins/process_stop.lua plugins/refresh.lua
 PROFILE_ASSETS = profiles/implement.lua profiles/plan.lua
-AGENT_RUNTIME_ASSETS = agent/credentials.lua agent/siwc_history.lua agent/oidc.lua agent/openai_siwc_auth.lua agent/openai_siwc_responses.lua agent/history.lua agent/process_watch.lua agent/telemetry.lua agent/runtime.lua agent/tasks.lua agent/issues.lua agent/review_verdict.lua agent/review_config.lua agent/review_snapshot.lua agent/completion_review.lua agent/acp.lua agent/provider_config.lua agent/models.lua agent/stream.lua agent/subagents.lua agent/tools.lua agent/tool_output.lua agent/workspace.lua agent/tokens.lua agent/images.lua agent/logging.lua agent/ui.lua agent/utf8.lua agent/hooks.lua agent/state.lua agent/auth.lua agent/lua_serialize.lua agent/shell_safe.lua agent/mcp.lua agent/profiles.lua agent/redact.lua agent/vcs.lua $(PROFILE_ASSETS)
+AGENT_RUNTIME_ASSETS = agent/credentials.lua agent/siwc_history.lua agent/oidc.lua agent/openai_siwc_auth.lua agent/openai_siwc_responses.lua agent/history.lua agent/process_watch.lua agent/telemetry.lua agent/runtime.lua agent/tasks.lua agent/issues.lua agent/review_verdict.lua agent/review_config.lua agent/review_snapshot.lua agent/completion_review.lua agent/acp.lua agent/provider_config.lua agent/models.lua agent/stream.lua agent/subagents.lua agent/tools.lua agent/tool_arguments.lua agent/tool_output.lua agent/workspace.lua agent/tokens.lua agent/images.lua agent/logging.lua agent/ui.lua agent/utf8.lua agent/hooks.lua agent/state.lua agent/auth.lua agent/lua_serialize.lua agent/shell_safe.lua agent/mcp.lua agent/profiles.lua agent/redact.lua agent/vcs.lua $(PROFILE_ASSETS)
 EMBEDDED_ASSETS = $(AGENT_RUNTIME_ASSETS) agent/vcs_git_stats.sh ai/system_prompt.txt vendor/rxi/json.lua skills/self-improvement/SKILL.md skills/wiki-onboarding/SKILL.md $(CORE_PLUGIN_ASSETS)
 EMBEDDED_SRCS = build/embedded_assets.c
 SRCS = $(wildcard src/*.c) vendor/md4c/md4c.c $(EMBEDDED_SRCS)
@@ -143,6 +143,7 @@ test-http-lua: $(HTTP_LUA_TARGET)
 	$(LUA_DIR)/src/lua test/test_history.lua
 	$(LUA_DIR)/src/lua test/test_acp_history.lua
 	$(LUA_DIR)/src/lua test/test_context_limits.lua
+	$(LUA_DIR)/src/lua test/test_auto_compact.lua
 	$(LUA_DIR)/src/lua test/test_opencode_go.lua
 	$(LUA_DIR)/src/lua test/test_opencode_catalog.lua
 	$(LUA_DIR)/src/lua test/test_connect_credentials.lua

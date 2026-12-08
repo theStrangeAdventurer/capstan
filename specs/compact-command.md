@@ -27,7 +27,9 @@ overrides. Model selection uses the same runtime resolver as ordinary requests.
 Legacy `weak_model` config/state fields are ignored.
 
 Compact requests pass `update_status = false` and `update_usage = false`, so
-neither the visible model status nor token counters change. The compact run
+the summarizer does not overwrite the visible model or usage. A successful
+manual/pre-submission compact clears counters belonging to the discarded history;
+an in-run compact shows the new estimate until fresh provider usage arrives. The compact run
 disables model tools with `tools = {}` and uses `max_turns = 1`.
 
 ## Automatic Compaction
@@ -42,6 +44,29 @@ approximation, two-byte code points are charged more heavily, and CJK/emoji
 code points count approximately one token each. The configured threshold still
 leaves provider-tokenizer and hook expansion headroom; it is not presented as
 an exact provider token count.
+The estimate is floored by the active session/model's last measured provider
+usage, including counters restored from disk. A low local estimate therefore
+cannot hide an already full context.
+
+The shared runtime also checks before each root model request, including tool
+continuations, CLI and ACP. It uses the previous provider usage plus estimated
+new history growth. At the threshold it pauses the parent and makes a tool-free
+summary request using the same provider/model. When full history would crowd
+the context window, the summarizer receives bounded recent text excerpts with
+an explicit omission notice and room for the response. The original history
+stays intact until a summary succeeds. On success the runtime retains system
+instructions, the summary and the exact latest user request, then resumes with
+the original tools and remaining turn budget. Cancellation cancels the summary;
+failed/empty summaries stop the run and preserve the original history rather
+than sending an oversized continuation. `auto_compact_percent = 0` disables
+both gates. Summaries cannot recursively trigger compaction.
+
+In-run compaction preserves the visible transcript. Its structured-history
+checkpoint has a local `context_reset` marker so subsequent turns, including
+after session reload, discard the pre-summary model history. This marker is
+never sent to the provider. Manual `/compact` retains its existing transcript
+replacement behavior.
+
 If it reaches `agent.auto_compact_percent` (80 by default), the dispatcher:
 
 1. moves buffered plugin context into the existing history;
