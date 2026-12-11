@@ -1256,11 +1256,6 @@ void render_all(void) {
           wattrset(msg_win, dim_gray_attr());
         wmove(msg_win, win_row, MSG_PAD_H);
         const MarkdownView *md = &g_views[i].markdown;
-        /* Review events live beside background notifications in the transcript.
-         * Only the header line (up to the colon) is purple; the body below it
-         * renders like normal text so long verdicts stay readable. */
-        if (msg->role == MSG_REVIEW && logical_line_start == display_text)
-          wattrset(msg_win, COLOR_PAIR(14));
         int base_attrs = getattrs(msg_win);
         const LinkSpan *links = g_views[i].links;
         int link_count = g_views[i].link_count;
@@ -1512,16 +1507,10 @@ void render_all(void) {
   render_workspace_footer(input_win, input_h - 1, inner_w);
 
   int content_w = inner_w - 2;
-  int input_len = (int)strlen(input);
-  int total_chars = count_visible_chars(input, input_len);
-  int input_lines = total_chars ? (total_chars + content_w - 1) / content_w : 0;
-  int skip_lines = input_lines > INPUT_CONTENT_LINES ? input_lines - INPUT_CONTENT_LINES : 0;
-  int skip_chars = skip_lines * content_w;
-  int skip_bytes = skip_chars ? count_visible_chars_to(input, skip_chars) : 0;
-
-  const char *visible = input + skip_bytes;
-  int rel_pos = input_pos - skip_bytes;
-  if (rel_pos < 0) rel_pos = 0;
+  TuiInputRow draft[INPUT_CONTENT_LINES];
+  int cursor_line, cursor_col;
+  tui_layout_input(input, (size_t)input_pos, content_w, draft,
+                   INPUT_CONTENT_LINES, &cursor_line, &cursor_col);
 
   int dim_content = mode_get() == FOCUS_MESSAGES;
   if (dim_content)
@@ -1533,31 +1522,32 @@ void render_all(void) {
     wattroff(input_win, start_secondary_attr());
   }
 
-  int line1_bytes = 0;
-  if (input_lines > skip_lines) {
-    line1_bytes = count_visible_chars_to(visible, content_w);
-    mvwaddnstr(input_win, 1, 1, visible, line1_bytes);
+  for (int i = 0; i < INPUT_CONTENT_LINES; i++) {
+    const char *line = input + draft[i].start;
+    size_t len = draft[i].length;
+    if (!len) continue;
+    wmove(input_win, i + 1, 1);
+    if (content_w == 1 && text_columns(line, len) > 1) {
+      waddch(input_win, '?');
+      continue;
+    }
+    /* Keep pasted controls display-only and one cell wide. */
+    size_t start = 0;
+    for (size_t j = 0; j < len; j++) {
+      unsigned char c = (unsigned char)line[j];
+      if (c >= 32 && c != 127) continue;
+      if (j > start) waddnstr(input_win, line + start, (int)(j - start));
+      waddch(input_win, c == '\t' ? ' ' : '?');
+      start = j + 1;
+    }
+    if (start < len) waddnstr(input_win, line + start, (int)(len - start));
   }
-  if (input_lines > skip_lines + 1)
-    mvwaddstr(input_win, 2, 1, visible + line1_bytes);
 
   if (dim_content)
     wattroff(input_win, dim_gray_attr());
 
-  if (mode_get() == FOCUS_INPUT) {
-    int cursor_line, cursor_col;
-    if (line1_bytes == 0) {
-      cursor_line = 1;
-      cursor_col = 1;
-    } else if (!(input_lines > skip_lines + 1) || rel_pos < line1_bytes) {
-      cursor_line = 1;
-      cursor_col = 1 + count_visible_chars(visible, rel_pos);
-    } else {
-      cursor_line = 2;
-      cursor_col = 1 + count_visible_chars(visible + line1_bytes, rel_pos - line1_bytes);
-    }
-    wmove(input_win, cursor_line, cursor_col);
-  }
+  if (mode_get() == FOCUS_INPUT)
+    wmove(input_win, cursor_line + 1, cursor_col + 1);
 
   {
     move(rows - 1, 0);
@@ -1595,21 +1585,6 @@ void render_all(void) {
 
   mvhline(0, 0, ' ', cols);
   process_panel_indicator(!session_overlay_visible());
-  const char *review = agent_review_status();
-  if (review[0] && cols > 2) {
-    /* Keep the process indicator intact; use only the free upper-left cells. */
-    int end = 1;
-    while (end < cols - 1 && (mvinch(0, end) & A_CHARTEXT) == ' ') end++;
-    int room = end - 2;
-    if (room > 0) {
-      size_t bytes = text_line_length(review, room);
-      if (text_columns(review, bytes) <= room) {
-        wattrset(stdscr, has_colors() ? COLOR_PAIR(14) : A_BOLD);
-        mvaddnstr(0, 1, review, (int)bytes);
-        wattrset(stdscr, A_NORMAL);
-      }
-    }
-  }
   wnoutrefresh(stdscr);
   wnoutrefresh(msg_win);
   render_tasks(input_y, inner_w);
@@ -1622,6 +1597,10 @@ void render_all(void) {
   /* Overlays and popups own the same cells; do not paint over them. */
   int image_count = (popup_is_active() || popup_is_message_active() ||
                      session_overlay_visible()) ? 0 : g_images.count;
+  /* A placed animation must keep its frame cadence even when the event loop
+   * has no other reason to redraw. */
+  if (image_count > 0 && terminal_image_playback_due(g_images.items, image_count))
+    render_all();
   terminal_image_draw(stdout, g_images.items, image_count);
 
   delwin(msg_win);
@@ -1689,6 +1668,11 @@ done:
 }
 
 int tui_handle_input_shortcut(int ch) {
+  if (ch == TUI_KEY_SHIFT_ENTER) {
+    if (!popup_is_active())
+      input_insert('\n');
+    return 1;
+  }
   if (ch == TUI_KEY_CTRL_V) {
     tui_paste_clipboard_image();
     return 1;
@@ -1772,6 +1756,12 @@ int tui_handle_process_input(int ch) {
   return process_panel_key(ch);
 }
 
+static void (*interrupt_handler)(void);
+
+void tui_set_interrupt_handler(void (*handler)(void)) {
+  interrupt_handler = handler;
+}
+
 void tui_pump_blocking(void) {
   process_manager_poll();
   if (!stdscr)
@@ -1791,6 +1781,17 @@ void tui_pump_blocking(void) {
 
     if (tui_handle_tasks_key(ch))
       continue;
+
+    /* Esc means stop here too: the main loop is blocked while a stream or tool
+     * runs, so this pump is the only place that reads keys during work. */
+    if (ch == APP_KEY_ESCAPE && !popup_is_active() && !popup_is_message_active()) {
+      if (!process_manager_task()[0] || agent_is_running()) {
+        process_manager_request_stop();
+        if (interrupt_handler)
+          interrupt_handler();
+      }
+      continue;
+    }
 
     if (!popup_is_active() && tui_handle_reasoning_shortcut(ch))
       continue;

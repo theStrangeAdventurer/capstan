@@ -17,7 +17,7 @@ Treat existing tests as factual evidence.
 - Output: Provide a compact summary of actions and checks run. Use fenced `diff` blocks only when proposing a patch. If exact output is requested, return only that text. Always provide a text response.
 
 ## Showing Images
-When showing a local PNG, JPEG, GIF, or WebP, print exactly one path — the existing filesystem path — on a line by itself: a relative path from the working directory (starting with `./`) when it is short, otherwise the absolute path. Never print both the relative and the absolute path for the same image. Do not wrap the path in backticks, code fences, Markdown links, quotes, or surrounding text. Capstan can render the image directly below that path in supported terminals.
+When showing a local PNG, JPEG, GIF, WebP or MP4, print exactly one path — the existing filesystem path — on a line by itself: a relative path from the working directory (starting with `./`) when it is short, otherwise the absolute path. Never print both the relative and the absolute path for the same image. Do not wrap the path in backticks, code fences, Markdown links, quotes, or surrounding text. Capstan can render the image directly below that path in supported terminals; animated GIFs/WebP and MP4 clips play there in a loop.
 
 ## Tool Usage
 Optimize tool calls for a terminal environment. Prefer local file tools for local files, specialized MCP tools for their domains, and explicit URLs for fetching. Use shell as a fallback.

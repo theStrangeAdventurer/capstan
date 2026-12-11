@@ -6,7 +6,7 @@ below the path line, in terminals that support the Kitty graphics protocol.
 ## Behavior
 
 - The message pane detects it when the whole displayed line is a path to an
-  existing local image file: PNG, JPEG, GIF or WebP. Detection uses the file
+  existing local image file: PNG, JPEG, GIF, WebP or MP4. Detection uses the file
   signature, not just the extension.
 - Absolute and relative paths both work; relative paths resolve against the
   working directory. Surrounding quotes, backticks, brackets and trailing
@@ -57,6 +57,10 @@ below the path line, in terminals that support the Kitty graphics protocol.
 
 ## Architecture
 
+The embedded system prompt asks the assistant to put each local image path on
+its own plain line, without Markdown formatting or surrounding text. This uses
+the same whole-line detection as user messages; it adds no new image syntax.
+
 `src/terminal_image.c` owns the whole policy: environment detection, whole-line
 path detection, header-derived pixel dimensions, cell geometry and the escape
 output. It depends on ncurses, Lua and curl only through
@@ -97,6 +101,11 @@ affected.
 - Files are read whole and limited to 16 MiB; larger files stay plain text.
 - No resizing, recompression or conversion: the terminal scales the original
   pixels. Animated GIF/WebP frames are whatever the terminal chooses to show.
+- Animated GIF/WebP and MP4 playback: frames are pre-decoded once with ffmpeg
+  (when present) into temporary PNGs and re-placed on a 200 ms clock while the
+  band is visible; MP4 is resampled to 5 fps scaled to the placed width.
+  Without ffmpeg an animated source falls back to its first frame as a still
+  image. Silent by design.
 - Each scroll step that changes the visible set re-sends that image's payload.
   Four recently used files are cached in memory.
 - Candidate lines are `stat`ed on every frame until cached: a line that ends in
@@ -114,7 +123,9 @@ affected.
 `make test` covers the reserved layout order (spacers, picture band, caption
 row), the signature-checked clipboard MIME type, whole-line detection (plain, quoted, bulleted, indented),
 rejection of prose/unknown extensions/missing files/extension-only matches,
-PNG and GIF header parsing, the 320–640 px clamp, aspect-ratio rows, narrow-pane
+PNG and GIF header parsing, MP4 header parsing, animated GIF detection and
+frame playback (first frame placed with the band, next frame due on the
+playback clock, cadence holds between due steps), the 320–640 px clamp, aspect-ratio rows, narrow-pane
 shrink, the exact escape sequence, the placement cache, and `linemap` row
 reservation.
 

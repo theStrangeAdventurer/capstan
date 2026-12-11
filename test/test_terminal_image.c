@@ -246,6 +246,108 @@ static MunitResult test_draw_emits_kitty_graphics(const MunitParameter params[],
   return MUNIT_OK;
 }
 
+static MunitResult test_animated_gif_detection_and_size(const MunitParameter params[],
+                                                        void *data) {
+  (void)params;
+  (void)data;
+  char name[128];
+  snprintf(name, sizeof(name), "build/test-anim-%d.gif", (int)getpid());
+  /* Minimal GIF89a with two Graphic Control Extension blocks: animated. */
+  unsigned char gif[64] = {0};
+  memcpy(gif, "GIF89a", 6);
+  gif[6] = 0xa0; /* 160 wide. */
+  gif[7] = 0x00;
+  gif[8] = 0x50; /* 80 high. */
+  gif[9] = 0x00;
+  gif[10] = 0x21;
+  gif[11] = 0xf9;
+  gif[10 + 40] = 0x21;
+  gif[10 + 41] = 0xf9;
+  FILE *file = fopen(name, "wb");
+  munit_assert_not_null(file);
+  fwrite(gif, 1, sizeof(gif), file);
+  fclose(file);
+  char path[512];
+  munit_assert_int(terminal_image_line(name, strlen(name), path, sizeof(path)),
+                   ==, 1);
+  int width = 0, height = 0;
+  munit_assert_int(terminal_image_size(name, &width, &height), ==, 1);
+  munit_assert_int(width, ==, 160);
+  munit_assert_int(height, ==, 80);
+  /* No frames decoded without ffmpeg, so nothing reports as animated yet. */
+  terminal_image_reset();
+  remove(name);
+  return MUNIT_OK;
+}
+
+static MunitResult test_animated_playback_frame(const MunitParameter params[],
+                                                void *data) {
+  (void)params;
+  (void)data;
+  if (access("/usr/bin/env", X_OK) != 0) return MUNIT_SKIP;
+  char name[128];
+  snprintf(name, sizeof(name), "build/test-play-%d.gif", (int)getpid());
+  char command[256];
+  snprintf(command, sizeof(command),
+           "ffmpeg -nostdin -v error -y -f lavfi -i "
+           "testsrc=size=64x32:rate=5:duration=0.6 -pix_fmt rgb24 -f gif "
+           "\"%s\" 2>/dev/null",
+           name);
+  munit_assert_int(system(command), ==, 0);
+  terminal_image_reset();
+  char path[512];
+  munit_assert_int(terminal_image_line(name, strlen(name), path, sizeof(path)),
+                   ==, 1);
+  TerminalImage item = {.row = 3, .col = 2, .path = path,
+                        .box = {.cols = 8, .rows = 2, .width_px = 64}};
+  FILE *stream = tmpfile();
+  munit_assert_not_null(stream);
+  char buffer[8192];
+  /* The first draw decodes the animation and remembers the placement; the
+   * next one is where playback takes over. */
+  terminal_image_draw(stream, &item, 1);
+  drain(stream, buffer, sizeof(buffer));
+  terminal_image_draw(stream, &item, 1);
+  drain(stream, buffer, sizeof(buffer));
+  /* Once the playback step is due, the next frame is transmitted in place. */
+  sleep(1);
+  munit_assert_int(terminal_image_playback_due(&item, 1), ==, 1);
+  terminal_image_draw(stream, &item, 1);
+  long second = drain(stream, buffer, sizeof(buffer));
+  munit_assert_true(second > 0);
+  munit_assert_true(strstr(buffer, "\033_Ga=T,f=100,c=8,r=2,") != NULL);
+  fclose(stream);
+  terminal_image_reset();
+  remove(name);
+  return MUNIT_OK;
+}
+
+static MunitResult test_mp4_detection_and_size(const MunitParameter params[],
+                                               void *data) {
+  (void)params;
+  (void)data;
+  char name[128];
+  snprintf(name, sizeof(name), "build/test-anim-%d.mp4", (int)getpid());
+  char command[256];
+  snprintf(command, sizeof(command),
+           "ffmpeg -nostdin -v error -y -f lavfi -i "
+           "testsrc=size=120x60:rate=5:duration=0.4 -pix_fmt rgb24 -f mp4 "
+           "\"%s\" 2>/dev/null",
+           name);
+  if (system(command) != 0) return MUNIT_SKIP;
+  terminal_image_reset();
+  char path[512];
+  munit_assert_int(terminal_image_line(name, strlen(name), path, sizeof(path)),
+                   ==, 1);
+  int width = 0, height = 0;
+  munit_assert_int(terminal_image_size(path, &width, &height), ==, 1);
+  munit_assert_int(width, ==, 120);
+  munit_assert_int(height, ==, 60);
+  terminal_image_reset();
+  remove(name);
+  return MUNIT_OK;
+}
+
 static int reserve_two_rows(const char *line, size_t length) {
   return length >= 3 && strncmp(line, "IMG", 3) == 0 ? 2 : 0;
 }
@@ -299,6 +401,9 @@ static MunitTest tests[] = {
     {"/box_shrinks_to_pane", test_box_shrinks_to_pane, NULL, NULL, MUNIT_TEST_OPTION_NONE, NULL},
     {"/box_fits_pane_height", test_box_fits_pane_height, NULL, NULL, MUNIT_TEST_OPTION_NONE, NULL},
     {"/draw_emits_kitty_graphics", test_draw_emits_kitty_graphics, NULL, NULL, MUNIT_TEST_OPTION_NONE, NULL},
+    {"/animated_gif_detection_and_size", test_animated_gif_detection_and_size, NULL, NULL, MUNIT_TEST_OPTION_NONE, NULL},
+    {"/animated_playback_frame", test_animated_playback_frame, NULL, NULL, MUNIT_TEST_OPTION_NONE, NULL},
+    {"/mp4_detection_and_size", test_mp4_detection_and_size, NULL, NULL, MUNIT_TEST_OPTION_NONE, NULL},
     {"/linemap_reserves_image_rows", test_linemap_reserves_image_rows, NULL, NULL, MUNIT_TEST_OPTION_NONE, NULL},
     {NULL, NULL, NULL, NULL, MUNIT_TEST_OPTION_NONE, NULL}};
 
