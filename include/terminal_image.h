@@ -31,15 +31,12 @@ int terminal_image_line(const char *line, size_t len, char *path, size_t cap);
 int terminal_image_mime(const char *path, char *out, size_t cap);
 /* Header-derived pixel dimensions; 1 on success. */
 int terminal_image_size(const char *path, int *width, int *height);
-/* Animation support: how long the playback stays fresh (0 disables playback).
- * The next terminal_image_playback_frame() call becomes due no sooner than
- * terminal_image_playback_interval_ms() milliseconds after it. */
+/* True after the preview has been decoded. */
 int terminal_image_animated(const char *path);
 /* Playback step in milliseconds; one frame of each placed animation is shown
  * this long before the next one is transmitted. */
 long long terminal_image_playback_interval_ms(void);
-/* 1 when at least one placed animation must advance its frame now. Registers
- * the playback slots for the given placements. */
+/* 1 when at least one placed animation must advance its frame now. */
 int terminal_image_playback_due(const TerminalImage *items, int count);
 /* Fits an image into a pane of avail_cols by max_rows cells, keeping the source
  * aspect ratio. 0 when the geometry is unusable. */

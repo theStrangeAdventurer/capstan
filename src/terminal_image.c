@@ -20,8 +20,9 @@
 #define IMAGE_CACHE_SLOTS 4
 #define KITTY_CHUNK 4096
 /* Animation playback. */
-#define ANIM_PLAYBACK_MS 200
-#define ANIM_MAX_FRAMES 32
+#define ANIM_FPS 10
+#define ANIM_PLAYBACK_MS (1000 / ANIM_FPS)
+#define ANIM_MAX_FRAMES 64
 #define ANIM_CACHE_CAPACITY 8
 
 static long long anim_now_ms(void) {
@@ -41,7 +42,7 @@ static int g_next_slot;
 
 typedef struct {
   char *path;
-  int row, col, cols, rows;
+  int row, col, cols, rows, frame_index;
 } Placement;
 
 static Placement *g_drawn;
@@ -143,26 +144,18 @@ static int read_small_file(const char *path, unsigned char **out, size_t *out_le
 static int image_file(const char *path, const unsigned char **data, size_t *length);
 static const char *image_extension(const char *path);
 
-typedef struct AnimationPlayback AnimationPlayback;
-struct AnimationPlayback {
-  char *path;
-  int frame_index; /* Frame last transmitted; -1 until the first frame. */
-  long long due_ms; /* Monotonic time the next frame becomes due. */
-  AnimationPlayback *next;
-};
-
 typedef struct {
   char *path;
   char directory[64];
   int frame_count;
-  int animated;
+  int frame_index;
+  long long due_ms;
 } AnimationEntry;
 
 static AnimationEntry g_anim[ANIM_CACHE_CAPACITY];
 static int g_anim_count;
 
-static void anim_entry_free(AnimationEntry *entry) {
-  free(entry->path);
+static void remove_animation_frames(AnimationEntry *entry) {
   if (*entry->directory) {
     for (int i = 1; i <= ANIM_MAX_FRAMES; i++) {
       char path[96];
@@ -172,36 +165,17 @@ static void anim_entry_free(AnimationEntry *entry) {
     rmdir(entry->directory);
   }
   entry->directory[0] = 0;
-  entry->path = NULL;
   entry->frame_count = 0;
-  entry->animated = 0;
-}
-
-static AnimationPlayback *g_playback;
-
-static AnimationPlayback *playback_find(const char *path) {
-  for (AnimationPlayback *p = g_playback; p; p = p->next)
-    if (!strcmp(p->path, path)) return p;
-  return NULL;
-}
-
-static void playback_free_all(void) {
-  while (g_playback) {
-    AnimationPlayback *next = g_playback->next;
-    free(g_playback->path);
-    free(g_playback);
-    g_playback = next;
-  }
 }
 
 static void anim_cache_free(void) {
-  for (int i = 0; i < g_anim_count; i++) anim_entry_free(&g_anim[i]);
+  for (int i = 0; i < g_anim_count; i++) {
+    remove_animation_frames(&g_anim[i]);
+    free(g_anim[i].path);
+  }
   g_anim_count = 0;
 }
 
-/* Decode frames with ffmpeg into PNG files; used for animated GIF/WebP and
- * MP4 alike. The video path resamples to 5 fps and scales to the target
- * pixel width; the animation path keeps the source frames. */
 static int decode_animation_frames(const char *source, int scale_width_px,
                                    AnimationEntry *entry) {
   strcpy(entry->directory, "/tmp/capstan-anim-XXXXXX");
@@ -212,7 +186,7 @@ static int decode_animation_frames(const char *source, int scale_width_px,
   char pattern[96], count[16], filter[64];
   snprintf(pattern, sizeof(pattern), "%s/%%03d.png", entry->directory);
   snprintf(count, sizeof(count), "%d", ANIM_MAX_FRAMES);
-  snprintf(filter, sizeof(filter), "fps=5,scale=%d:-2:flags=neighbor", scale_width_px);
+  snprintf(filter, sizeof(filter), "fps=%d,scale='min(iw,%d)':-1", ANIM_FPS, scale_width_px);
   pid_t pid = fork();
   if (pid == 0) {
     int fd = open("/dev/null", O_WRONLY);
@@ -220,12 +194,8 @@ static int decode_animation_frames(const char *source, int scale_width_px,
       dup2(fd, STDERR_FILENO);
       close(fd);
     }
-    if (scale_width_px > 0)
-      execlp("ffmpeg", "ffmpeg", "-nostdin", "-v", "error", "-y", "-i", source,
-             "-vf", filter, "-frames:v", count, pattern, (char *)NULL);
-    else
-      execlp("ffmpeg", "ffmpeg", "-nostdin", "-v", "error", "-y", "-i", source,
-             "-frames:v", count, pattern, (char *)NULL);
+    execlp("ffmpeg", "ffmpeg", "-nostdin", "-v", "error", "-y", "-i", source,
+           "-vf", filter, "-frames:v", count, pattern, (char *)NULL);
     _exit(127);
   }
   if (pid < 0) return 0;
@@ -286,52 +256,33 @@ static AnimationEntry *anim_ensure(const char *path, int width_px) {
     g_anim_count--;
     return NULL;
   }
-  entry->animated = decode_animation_frames(path,
-      !strcmp(extension, "mp4") ? width_px : 0, entry);
-  if (!entry->animated) {
-    anim_entry_free(entry);
-    g_anim_count--;
+  if (!decode_animation_frames(path, width_px, entry)) {
+    /* Keep the failed lookup cached so idle redraws do not keep forking ffmpeg. */
+    remove_animation_frames(entry);
   }
   return entry;
 }
 
 int terminal_image_animated(const char *path) {
   AnimationEntry *entry = anim_find(path);
-  return entry && entry->animated && entry->frame_count > 0;
+  return entry && entry->frame_count > 0;
 }
 
 long long terminal_image_playback_interval_ms(void) { return ANIM_PLAYBACK_MS; }
 
 int terminal_image_playback_due(const TerminalImage *items, int count) {
   long long now = anim_now_ms();
-  int due = 0;
   for (int i = 0; i < count; i++) {
     AnimationEntry *entry = anim_find(items[i].path);
-    if (!entry || !entry->animated) continue;
-    AnimationPlayback *p = playback_find(items[i].path);
-    if (!p) {
-      p = calloc(1, sizeof(*p));
-      if (!p) continue;
-      p->path = my_strdup(items[i].path);
-      if (!p->path) {
-        free(p);
-        continue;
-      }
-      p->frame_index = -1;
-      p->due_ms = now;
-      p->next = g_playback;
-      g_playback = p;
-    }
-    if (now >= p->due_ms) due = 1;
+    if (entry && entry->frame_count > 1 && now >= entry->due_ms) return 1;
   }
-  return due;
+  return 0;
 }
 
 void terminal_image_reset(void) {
   file_cache_free();
   placement_cache_free();
   anim_cache_free();
-  playback_free_all();
 }
 
 static int read_small_file(const char *path, unsigned char **out, size_t *out_len) {
@@ -680,10 +631,8 @@ static int remember_placements(const TerminalImage *items, int count) {
 
 /* Kitty graphics: transmit-and-display the pixels in 4096-byte chunks, sized in
  * cells so the reserved rows match the placement exactly. */
-static void emit_image(FILE *out, const TerminalImage *item) {
-  const unsigned char *data = NULL;
-  size_t size = 0;
-  if (!image_file(item->path, &data, &size)) return;
+static void emit_payload(FILE *out, const TerminalImage *item, const unsigned char *data,
+                         size_t size, unsigned image_id) {
   char *payload = clipboard_base64_encode(data, size);
   if (!payload) return;
   fprintf(out, "\0337\033[%d;%dH", item->row, item->col);
@@ -692,10 +641,11 @@ static void emit_image(FILE *out, const TerminalImage *item) {
   do {
     size_t chunk = length - offset < KITTY_CHUNK ? length - offset : KITTY_CHUNK;
     int more = offset + chunk < length;
-    if (offset == 0)
-      fprintf(out, "\033_Ga=T,f=100,c=%d,r=%d,q=2,m=%d;", item->box.cols,
-              item->box.rows, more);
-    else
+    if (offset == 0) {
+      fprintf(out, "\033_Ga=T,f=100,c=%d,r=%d,", item->box.cols, item->box.rows);
+      if (image_id) fprintf(out, "i=%u,p=1,C=1,", image_id);
+      fprintf(out, "q=2,m=%d;", more);
+    } else
       fprintf(out, "\033_Gm=%d;", more);
     fwrite(payload + offset, 1, chunk, out);
     fputs("\033\\", out);
@@ -703,105 +653,45 @@ static void emit_image(FILE *out, const TerminalImage *item) {
   } while (offset < length);
   fputs("\0338", out);
   free(payload);
-}
-
-static void emit_png_payload(FILE *out, const unsigned char *data, size_t size,
-                             const TerminalImage *item) {
-  char *payload = clipboard_base64_encode(data, size);
-  if (!payload) return;
-  size_t length = strlen(payload);
-  size_t offset = 0;
-  do {
-    size_t chunk = length - offset < KITTY_CHUNK ? length - offset : KITTY_CHUNK;
-    int more = offset + chunk < length;
-    if (offset == 0)
-      fprintf(out, "\033_Ga=T,f=100,c=%d,r=%d,q=2,m=%d;", item->box.cols,
-              item->box.rows, more);
-    else
-      fprintf(out, "\033_Gm=%d;", more);
-    fwrite(payload + offset, 1, chunk, out);
-    fputs("\033\\", out);
-    offset += chunk;
-  } while (offset < length);
-  fputs("\0338", out);
-  free(payload);
-}
-
-/* Kitty graphics: transmit-and-display the pixels in 4096-byte chunks, sized in
- * cells so the reserved rows match the placement exactly. Animated sources
- * (GIF/WebP/MP4) are pre-decoded into frames and one frame is placed like a
- * still image; terminal_image_playback_due decides when the next frame goes. */
-static void anim_emit_frame(FILE *out, AnimationEntry *entry,
-                            AnimationPlayback *p, const TerminalImage *item) {
-  p->frame_index = (p->frame_index + 1) % entry->frame_count;
-  unsigned char *data = NULL;
-  size_t size = 0;
-  if (!read_animation_frame(entry, p->frame_index, &data, &size)) {
-    return;
-  }
-  emit_png_payload(out, data, size, item);
-  free(data);
 }
 
 void terminal_image_draw(FILE *out, const TerminalImage *items, int count) {
   if (!out) return;
   if (count < 0) count = 0;
-  for (int i = 0; i < count; i++)
-    anim_ensure(items[i].path, items[i].box.width_px);
-  if (placements_match(items, count)) {
-    /* Same placements: only advance playback frames when one is due. */
-    long long now = anim_now_ms();
-    int advanced = 0;
-    for (int i = 0; i < count; i++) {
-      AnimationEntry *entry = anim_find(items[i].path);
-      AnimationPlayback *p = playback_find(items[i].path);
-      if (!entry || !p || !entry->animated) continue;
-      if (now < p->due_ms) continue;
-      do {
-        p->due_ms += ANIM_PLAYBACK_MS;
-      } while (now - p->due_ms >= ANIM_PLAYBACK_MS);
-      anim_emit_frame(out, entry, p, &items[i]);
-      advanced = 1;
-    }
-    if (advanced) fflush(out);
-    return;
-  }
-  /* Clearing first keeps scrolled-away placements from lingering. */
-  fputs("\033_Ga=d,d=A,q=2;\033\\", out);
-  long long placed_at = anim_now_ms();
+  int moved = !placements_match(items, count);
+  if (moved) fputs("\033_Ga=d,d=A,q=2;\033\\", out);
   for (int i = 0; i < count; i++) {
-    AnimationEntry *entry = anim_find(items[i].path);
-    if (entry && entry->animated) {
-      /* Animated placement: frame 0 with the placement, then the playback
-       * clock drives the rest. */
-      AnimationPlayback *p = playback_find(items[i].path);
-      if (!p) {
-        p = calloc(1, sizeof(*p));
-        if (!p) {
-          emit_image(out, &items[i]);
-          continue;
-        }
-        p->path = my_strdup(items[i].path);
-        if (!p->path) {
-          free(p);
-          emit_image(out, &items[i]);
-          continue;
-        }
-        p->next = g_playback;
-        g_playback = p;
-      }
-      p->due_ms = placed_at + ANIM_PLAYBACK_MS;
-      if (p->frame_index < 0) p->frame_index = 0;
-      unsigned char *data = NULL;
-      size_t size = 0;
-      if (!read_animation_frame(entry, p->frame_index, &data, &size))
-        continue;
-      emit_png_payload(out, data, size, &items[i]);
-      free(data);
+    AnimationEntry *entry = moved ? anim_ensure(items[i].path, items[i].box.width_px)
+                                  : anim_find(items[i].path);
+    if (!entry || !entry->frame_count) {
+      const unsigned char *data;
+      size_t size;
+      if (moved && image_file(items[i].path, &data, &size))
+        emit_payload(out, &items[i], data, size, 0);
       continue;
     }
-    emit_image(out, &items[i]);
+    long long now = anim_now_ms();
+    if (!entry->due_ms) entry->due_ms = now + ANIM_PLAYBACK_MS;
+    if (now >= entry->due_ms) {
+      long long steps = 1 + (now - entry->due_ms) / ANIM_PLAYBACK_MS;
+      entry->frame_index = (int)((entry->frame_index + steps) % entry->frame_count);
+      entry->due_ms += steps * ANIM_PLAYBACK_MS;
+    }
+    if (!moved && g_drawn[i].frame_index == entry->frame_index) continue;
+    unsigned char *data;
+    size_t size;
+    if (!read_animation_frame(entry, entry->frame_index, &data, &size)) continue;
+    unsigned id = 0x43000001u + (unsigned)i;
+    if (!moved) fprintf(out, "\033_Ga=d,d=I,i=%u,q=2;\033\\", id);
+    emit_payload(out, &items[i], data, size, id);
+    if (!moved) g_drawn[i].frame_index = entry->frame_index;
+    free(data);
+  }
+  if (moved && remember_placements(items, count)) {
+    for (int i = 0; i < count; i++) {
+      AnimationEntry *entry = anim_find(items[i].path);
+      if (entry) g_drawn[i].frame_index = entry->frame_index;
+    }
   }
   fflush(out);
-  remember_placements(items, count);
 }

@@ -303,20 +303,28 @@ static MunitResult test_animated_playback_frame(const MunitParameter params[],
   FILE *stream = tmpfile();
   munit_assert_not_null(stream);
   char buffer[8192];
-  /* The first draw decodes the animation and remembers the placement; the
-   * next one is where playback takes over. */
+  const char *place = "\0337\033[3;2H\033_Ga=T,f=100,c=8,r=2,i=1124073473,p=1,C=1,";
   terminal_image_draw(stream, &item, 1);
   drain(stream, buffer, sizeof(buffer));
-  munit_assert_not_null(strstr(buffer, "\033_Ga=T,f=100,c=8,r=2,"));
+  munit_assert_not_null(strstr(buffer, place));
+  fclose(stream);
+  stream = tmpfile();
+  munit_assert_not_null(stream);
+  for (int i = 0; i < 1000 && !terminal_image_playback_due(&item, 1); i++)
+    usleep(1000);
   terminal_image_draw(stream, &item, 1);
   drain(stream, buffer, sizeof(buffer));
-  /* Once the playback step is due, the next frame is transmitted in place. */
-  sleep(1);
-  munit_assert_int(terminal_image_playback_due(&item, 1), ==, 1);
+  munit_assert_not_null(strstr(buffer, "\033_Ga=d,d=I,i=1124073473,q=2;\033\\"));
+  munit_assert_not_null(strstr(buffer, place));
+  munit_assert_not_null(strstr(buffer, "\0338"));
+  fclose(stream);
+  stream = tmpfile();
+  munit_assert_not_null(stream);
+  item.row = 1;
   terminal_image_draw(stream, &item, 1);
-  long second = drain(stream, buffer, sizeof(buffer));
-  munit_assert_true(second > 0);
-  munit_assert_true(strstr(buffer, "\033_Ga=T,f=100,c=8,r=2,") != NULL);
+  drain(stream, buffer, sizeof(buffer));
+  munit_assert_not_null(strstr(buffer, "\033_Ga=d,d=A,q=2;\033\\\0337\033[1;2H"));
+  munit_assert_null(strstr(buffer, place));
   fclose(stream);
   terminal_image_reset();
   remove(name);

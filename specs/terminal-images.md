@@ -99,11 +99,11 @@ affected.
   pane-local. Herdr forwards Kitty graphics through its experimental
   `kitty_graphics` option.
 - Files are read whole and limited to 16 MiB; larger files stay plain text.
-- No resizing, recompression or conversion: the terminal scales the original
-  pixels. Animated GIF/WebP frames are whatever the terminal chooses to show.
-- Animated GIF/WebP and MP4 playback: frames are pre-decoded once with ffmpeg
-  (when present) into temporary PNGs and re-placed on a 200 ms clock while the
-  band is visible; MP4 is resampled to 5 fps scaled to the placed width.
+- The terminal scales still images. Capstan samples animated GIF/WebP and MP4
+  previews at 10 fps with ffmpeg, up to 64 frames and at most the placed pixel
+  width. Each visible copy has its own graphics ID. Frame updates replace its
+  previous image at the reserved cell coordinates with cursor movement disabled.
+  Scrolling clears the previous placements before drawing the new layout.
   Without ffmpeg an animated source falls back to its first frame as a still
   image. Silent by design.
 - Each scroll step that changes the visible set re-sends that image's payload.
