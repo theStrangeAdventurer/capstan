@@ -14,6 +14,7 @@
 #include "permit.h"
 #include "popup.h"
 #include "tui.h"
+#include "terminal_image.h"
 #include "project_instructions.h"
 #include "skills.h"
 #include "wiki.h"
@@ -741,6 +742,19 @@ static void load_capstan_config(void) {
   lua_pop(L, 1);
 }
 
+static void apply_terminal_image_config(void) {
+  int configured = -1;
+  lua_getglobal(L, "capstan");
+  lua_getfield(L, -1, "config");
+  if (lua_istable(L, -1)) {
+    lua_getfield(L, -1, "terminal_images");
+    if (lua_isboolean(L, -1)) configured = lua_toboolean(L, -1);
+    lua_pop(L, 1);
+  }
+  lua_pop(L, 2);
+  terminal_image_configure(configured);
+}
+
 static void apply_workspace_config(void) {
   const char *markers[32];
   size_t count = 0;
@@ -852,6 +866,7 @@ void plugins_init_with_options(const PluginsInitOptions *options) {
   mcp_init(L);
   register_capstan_runtime(options);
   load_capstan_config();
+  apply_terminal_image_config();
   apply_workspace_config();
   load_capstan_state();
   permit_init(L);

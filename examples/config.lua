@@ -2,6 +2,7 @@
 -- Keep credentials in environment variables; never commit API keys here.
 
 return {
+  -- terminal_images = true, -- true enables graphics, false disables, omit for automatic detection
   -- Built-in providers: "deepseek" and "openrouter".
   provider = "deepseek",
 

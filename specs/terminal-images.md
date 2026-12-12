@@ -34,7 +34,9 @@ below the path line, in terminals that support the Kitty graphics protocol.
 - The protocol is Kitty graphics (base64, 4096-byte chunks, `c`/`r` sized in
   cells so the placement matches the reserved rows). Kitty, Ghostty, WezTerm and
   iTerm2 3.6+ implement it.
-- Detection is environment based: `KITTY_WINDOW_ID`, `WEZTERM_EXECUTABLE`,
+- Set `terminal_images = true` or `false` in the table returned by `config.lua`
+  to enable or disable rendering at startup. An explicit `CAPSTAN_TERMINAL_IMAGES`
+  override takes precedence. Without either setting, Capstan detects support from `KITTY_WINDOW_ID`, `WEZTERM_EXECUTABLE`,
   `GHOSTTY_RESOURCES_DIR`, `TERM`/`TERM_PROGRAM` containing `kitty`, `ghostty`
   or `wezterm`, or `TERM_PROGRAM` containing `iterm` with version 3.6 or newer.
   `CAPSTAN_TERMINAL_IMAGES=off` disables rendering, `=on` forces it. Environments

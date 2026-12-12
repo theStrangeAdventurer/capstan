@@ -19,6 +19,7 @@ example workspace path before enabling unattended access.
 
 ```lua
 return {
+  -- terminal_images = true, -- true enables graphics, false disables, omit for automatic detection
   provider = "openrouter",
   providers = {
     openrouter = {

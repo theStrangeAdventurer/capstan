@@ -19,6 +19,8 @@ typedef struct {
   TerminalImageBox box;
 } TerminalImage;
 
+/* Startup preference: -1 detects support, 0 disables and 1 enables. */
+void terminal_image_configure(int configured);
 /* Kitty graphics support derived from the environment; cached after the first
  * call. CAPSTAN_TERMINAL_IMAGES=off|on|kitty overrides detection. */
 int terminal_image_enabled(void);

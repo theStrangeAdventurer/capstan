@@ -73,31 +73,41 @@ static int version_at_least(const char *value, int major, int minor) {
   return seen_major > major || (seen_major == major && seen_minor >= minor);
 }
 
-int terminal_image_enabled(void) {
-  static int cached = -1;
-  if (cached >= 0) return cached;
+static int detect_terminal_images(int configured) {
   const char *force = getenv("CAPSTAN_TERMINAL_IMAGES");
   if (force && *force) {
     if (!strcmp(force, "off") || !strcmp(force, "0") || !strcmp(force, "none"))
-      return cached = 0;
+      return 0;
     if (!strcmp(force, "on") || !strcmp(force, "1") || !strcmp(force, "kitty"))
-      return cached = 1;
+      return 1;
   }
+  if (configured >= 0) return configured;
   /* Multiplexers that do not keep graphics pane-local without their own support. */
-  if (getenv("TMUX") || getenv("ZELLIJ")) return cached = 0;
+  if (getenv("TMUX") || getenv("ZELLIJ")) return 0;
   if (getenv("KITTY_WINDOW_ID") || getenv("WEZTERM_EXECUTABLE") ||
       getenv("GHOSTTY_RESOURCES_DIR"))
-    return cached = 1;
+    return 1;
   if (env_contains("TERM", "kitty") || env_contains("TERM", "ghostty") ||
       env_contains("TERM", "wezterm"))
-    return cached = 1;
+    return 1;
   if (env_contains("TERM_PROGRAM", "kitty") ||
       env_contains("TERM_PROGRAM", "ghostty") ||
       env_contains("TERM_PROGRAM", "wezterm"))
-    return cached = 1;
+    return 1;
   if (env_contains("TERM_PROGRAM", "iterm"))
-    return cached = version_at_least(getenv("TERM_PROGRAM_VERSION"), 3, 6);
-  return cached = 0;
+    return version_at_least(getenv("TERM_PROGRAM_VERSION"), 3, 6);
+  return 0;
+}
+
+static int images_enabled = -1;
+
+void terminal_image_configure(int configured) {
+  images_enabled = detect_terminal_images(configured);
+}
+
+int terminal_image_enabled(void) {
+  if (images_enabled < 0) terminal_image_configure(-1);
+  return images_enabled;
 }
 
 void terminal_image_cell_size(int *width, int *height) {

@@ -220,7 +220,7 @@ capstan.agent.step_reasoning_effort = function(direction)
 end
 return {id = 'reasoning_test'}
 ''')
-        if case in GRAPHICS_CASES:
+        if case in GRAPHICS_CASES or case == "terminal_image_off":
             raw = b''.join(b'\x00' + bytes((200, 30, 30)) * 640 for _ in range(160))
             def png_chunk(tag, data):
                 return (struct.pack('>I', len(data)) + tag + data +
@@ -315,7 +315,12 @@ return {id = "wait_pick_test", command = "/waitpick", history = false,
                "PATH": os.defpath, "LANG": "en_US.UTF-8",
                "XDG_CONFIG_HOME": str(home / ".config"),
                "XDG_STATE_HOME": str(home / ".local/state")}
-        if case in GRAPHICS_CASES:
+        if case in ("terminal_image", "terminal_image_off", "terminal_image_scroll"):
+            cfg = config / 'config.lua'
+            enabled = 'true' if case == 'terminal_image' else 'false'
+            cfg.write_text(cfg.read_text().replace('return {', f'return {{terminal_images={enabled},', 1))
+            env['TERM_PROGRAM'] = 'rex' if case == 'terminal_image' else 'WezTerm'
+        if case in ("terminal_image_scroll", "terminal_image_click"):
             env["CAPSTAN_TERMINAL_IMAGES"] = "on"
         if case in ("links", "links_path", "links_code", "links_code_url", "links_code_fenced_path", "links_plain"):
             env["PATH"] = str(root / "bin") + os.pathsep + os.defpath
