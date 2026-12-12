@@ -9,7 +9,6 @@
 #include <errno.h>
 #include <lauxlib.h>
 #include <limits.h>
-#include <locale.h>
 #include <poll.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -348,7 +347,6 @@ int acp_run(const char *argv0, int yolo) {
       (!getcwd(launch_cwd, sizeof(launch_cwd)) ||
        !app_workdir_set(launch_cwd)))
     app_workdir_init(argv0);
-  setlocale(LC_ALL, "");
   http_set_headless(1);
 
   PluginsInitOptions options = {0};

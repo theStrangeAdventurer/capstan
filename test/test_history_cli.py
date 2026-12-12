@@ -34,9 +34,11 @@ with tempfile.TemporaryDirectory(prefix='capstan-history-') as directory:
     server = ThreadingHTTPServer(('127.0.0.1', 0), Handler)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     (config / 'config.lua').write_text('''return {provider='fixture', providers={fixture={
-        endpoint='http://127.0.0.1:%d/chat', model='fixture', context_limit=100000}},
+        endpoint='http://127.0.0.1:%d/chat', model='fixture', context_limit=100000, routing={max_price={prompt=0.5}}}},
         agent={max_stream_retries=0}}''' % server.server_port)
     env = dict(os.environ, HOME=directory, XDG_CONFIG_HOME=str(root / '.config'), XDG_STATE_HOME=str(root / '.state'))
+    if sys.platform == 'darwin':
+        env['LC_ALL'] = 'ru_RU.UTF-8'
     for prompt in ('inspect', 'continue'):
         run = subprocess.run([binary, 'run', '--session-id', 'history', '--prompt', prompt,
                               '--no-mcp', '--no-wiki', '--yolo', '--json'],
@@ -52,6 +54,7 @@ with tempfile.TemporaryDirectory(prefix='capstan-history-') as directory:
             chunk['data'] = json.dumps(history)
             session.write_text(''.join(json.dumps(record) + '\n' for record in records))
     assert len(requests) == 3, len(requests)
+    assert requests[0]['provider']['max_price']['prompt'] == 0.5
     messages = requests[2]['messages']
     assert any(m.get('tool_call_id') == 'persisted-call' and 'evidence-42' in m['content'] for m in messages)
     assert any(any(c['id'] == 'persisted-call' for c in m.get('tool_calls', [])) for m in messages)

@@ -1176,7 +1176,6 @@ static int run_headless(const CliOptions *opts, const char *argv0) {
     return 1;
   }
 
-  setlocale(LC_ALL, "");
   http_set_headless(1);
   PluginsInitOptions plugin_options = {.disable_mcp = opts->no_mcp,
                                        .disable_wiki = opts->no_wiki,
@@ -1638,6 +1637,9 @@ static void cycle_agent_profile(lua_State *l) {
 }
 
 int main(int argc, char *argv[]) {
+  setlocale(LC_ALL, "");
+  /* JSON numbers always use a decimal point, including inside Lua tool schemas. */
+  setlocale(LC_NUMERIC, "C");
   atexit(process_manager_shutdown);
   telemetry_startup();
   CliOptions cli = cli_parse(argc, argv);
@@ -1655,7 +1657,6 @@ int main(int argc, char *argv[]) {
 
   if (cli.mode == CLI_MODE_SELF_TEST) {
     app_workdir_init(argv[0]);
-    setlocale(LC_ALL, "");
     return run_embedded_self_test();
   }
 
@@ -1677,7 +1678,6 @@ int main(int argc, char *argv[]) {
     return 2;
   }
 
-  setlocale(LC_ALL, "");
   if (!verify_terminal())
     return 1;
 
