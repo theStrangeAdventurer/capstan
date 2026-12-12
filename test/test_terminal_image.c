@@ -163,6 +163,11 @@ static MunitResult test_box_follows_aspect(const MunitParameter params[], void *
   munit_assert_int(terminal_image_box(80, 0, 8, 16, 1000, 250, &box), ==, 1);
   munit_assert_int(box.width_px, ==, 640);
   munit_assert_int(box.rows, ==, 10);
+  munit_assert_int(terminal_image_box(120, 44, 14, 28, 220, 258, &box), ==, 1);
+  munit_assert_int(box.width_px, ==, 220);
+  munit_assert_int(box.cols, ==, 16);
+  munit_assert_int(box.rows, ==, 10);
+  munit_assert_true(box.native_size);
   return MUNIT_OK;
 }
 
@@ -322,10 +327,11 @@ static MunitResult test_animated_playback_frame(const MunitParameter params[],
   stream = tmpfile();
   munit_assert_not_null(stream);
   item.row = 1;
+  item.box.native_size = 1;
   terminal_image_draw(stream, &item, 1);
   drain(stream, buffer, sizeof(buffer));
   munit_assert_not_null(strstr(buffer, "\033_Ga=d,d=A,q=2;\033\\"));
-  munit_assert_not_null(strstr(buffer, "\033[?2026h\0337\033[1;2H\033_Ga=p,"));
+  munit_assert_not_null(strstr(buffer, "\033[?2026h\0337\033[1;2H\033_Ga=p,i=1124073473,p=1,C=1,"));
   munit_assert_null(strstr(buffer, place));
   fclose(stream);
   terminal_image_reset();

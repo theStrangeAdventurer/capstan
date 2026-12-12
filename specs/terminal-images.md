@@ -26,7 +26,7 @@ below the path line, in terminals that support the Kitty graphics protocol.
 - Band height is capped at the pane height minus the anchor line, the two spacer
   rows and the trailing padding row, so the last image in a conversation is always reachable by
   scrolling to the bottom.
-- Rendered width is clamped to 320–640 px and can never exceed the pane. Height
+- Preview width is bounded by the source width, 640 px and the pane. Animated previews that fit are placed at native resolution, with cells rounded up only for layout. Height
   follows the source aspect ratio, and a tall image shrinks so its band fits the
   message pane instead of overflowing it (a square 640 px image in a 20-row pane
   becomes 40x20 cells). Terminal cell pixel size comes from
@@ -102,8 +102,7 @@ affected.
   `kitty_graphics` option.
 - Files are read whole and limited to 16 MiB; larger files stay plain text.
 - The terminal scales still images. Capstan samples animated GIF/WebP and MP4
-  previews at 10 fps with ffmpeg, up to 64 frames and at most the placed pixel
-  width. Each visible copy has its own graphics ID. Frame updates replace its
+  previews at 10 fps with ffmpeg, up to 64 frames and a maximum decoded width of 640 px. Each visible copy has its own graphics ID. Frame updates replace its
   previous image at the reserved cell coordinates. The payload uploads with the cursor
   at the input. A synchronized update encloses positioning, placement and cursor restore.
   Scrolling clears the previous placements before drawing the new layout.
@@ -128,7 +127,7 @@ row), the signature-checked clipboard MIME type, whole-line detection (plain, qu
 rejection of prose/unknown extensions/missing files/extension-only matches,
 PNG and GIF header parsing, MP4 header parsing, animated GIF detection and
 frame playback (first frame placed with the band, next frame due on the
-playback clock, cadence holds between due steps), the 320–640 px clamp, aspect-ratio rows, narrow-pane
+playback clock, cadence holds between due steps), the source-width and 640 px limits, aspect-ratio rows, narrow-pane
 shrink, the exact escape sequence, the placement cache, and `linemap` row
 reservation.
 

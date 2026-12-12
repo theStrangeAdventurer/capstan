@@ -4,13 +4,13 @@
 #include <stddef.h>
 #include <stdio.h>
 
-/* Rendered width stays inside this pixel range; the pane may force it smaller. */
-#define TERMINAL_IMAGE_MIN_PX 320
+/* Maximum preview width in pixels. */
 #define TERMINAL_IMAGE_MAX_PX 640
 
 typedef struct {
   int cols, rows; /* Placement box in terminal cells. */
   int width_px;
+  int native_size; /* The source fits without resampling. */
 } TerminalImageBox;
 
 typedef struct {

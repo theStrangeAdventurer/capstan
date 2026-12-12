@@ -42,7 +42,7 @@ static int g_next_slot;
 
 typedef struct {
   char *path;
-  int row, col, cols, rows, frame_index;
+  int row, col, cols, rows, frame_index, native_size;
 } Placement;
 
 static Placement *g_drawn;
@@ -186,7 +186,7 @@ static void anim_cache_free(void) {
   g_anim_count = 0;
 }
 
-static int decode_animation_frames(const char *source, int scale_width_px,
+static int decode_animation_frames(const char *source,
                                    AnimationEntry *entry) {
   strcpy(entry->directory, "/tmp/capstan-anim-XXXXXX");
   if (!mkdtemp(entry->directory)) {
@@ -196,7 +196,7 @@ static int decode_animation_frames(const char *source, int scale_width_px,
   char pattern[96], count[16], filter[64];
   snprintf(pattern, sizeof(pattern), "%s/%%03d.png", entry->directory);
   snprintf(count, sizeof(count), "%d", ANIM_MAX_FRAMES);
-  snprintf(filter, sizeof(filter), "fps=%d,scale='min(iw,%d)':-1", ANIM_FPS, scale_width_px);
+  snprintf(filter, sizeof(filter), "fps=%d,scale='min(iw,%d)':-1", ANIM_FPS, TERMINAL_IMAGE_MAX_PX);
   pid_t pid = fork();
   if (pid == 0) {
     int fd = open("/dev/null", O_WRONLY);
@@ -237,7 +237,7 @@ static AnimationEntry *anim_find(const char *path) {
   return NULL;
 }
 
-static AnimationEntry *anim_ensure(const char *path, int width_px) {
+static AnimationEntry *anim_ensure(const char *path) {
   AnimationEntry *entry = anim_find(path);
   if (entry) return entry;
   if (g_anim_count >= ANIM_CACHE_CAPACITY) return NULL;
@@ -266,7 +266,7 @@ static AnimationEntry *anim_ensure(const char *path, int width_px) {
     g_anim_count--;
     return NULL;
   }
-  if (!decode_animation_frames(path, width_px, entry)) {
+  if (!decode_animation_frames(path, entry)) {
     /* Keep the failed lookup cached so idle redraws do not keep forking ffmpeg. */
     remove_animation_frames(entry);
   }
@@ -583,6 +583,7 @@ int terminal_image_box(int avail_cols, int max_rows, int cell_w, int cell_h,
     return 0;
   long budget = (long)avail_cols * cell_w;
   long px = budget < TERMINAL_IMAGE_MAX_PX ? budget : TERMINAL_IMAGE_MAX_PX;
+  if (px > img_w) px = img_w;
   if (px < 1) return 0;
   long scaled_h = px * img_h / img_w;
   if (scaled_h < 1) scaled_h = 1;
@@ -592,6 +593,7 @@ int terminal_image_box(int avail_cols, int max_rows, int cell_w, int cell_h,
   if (rows < 1) rows = 1;
   if (cols > avail_cols) cols = avail_cols;
   /* Tall images shrink instead of overflowing the pane: keep the aspect ratio. */
+  out->native_size = px == img_w && (max_rows <= 0 || rows <= max_rows);
   if (max_rows > 0 && rows > max_rows) {
     cols = cols * max_rows / rows;
     if (cols < 1) cols = 1;
@@ -610,6 +612,7 @@ static int placements_match(const TerminalImage *items, int count) {
     const Placement *drawn = &g_drawn[i];
     if (drawn->row != items[i].row || drawn->col != items[i].col ||
         drawn->cols != items[i].box.cols || drawn->rows != items[i].box.rows ||
+        drawn->native_size != items[i].box.native_size ||
         strcmp(drawn->path, items[i].path) != 0)
       return 0;
   }
@@ -634,6 +637,7 @@ static int remember_placements(const TerminalImage *items, int count) {
     g_drawn[i].col = items[i].col;
     g_drawn[i].cols = items[i].box.cols;
     g_drawn[i].rows = items[i].box.rows;
+    g_drawn[i].native_size = items[i].box.native_size;
   }
   g_drawn_count = count;
   return 1;
@@ -664,8 +668,9 @@ static void emit_payload(FILE *out, const TerminalImage *item, const unsigned ch
   if (image_id) {
     /* Keep the cursor at the input throughout the upload. Present the small
      * placement command and the restored cursor in a single terminal frame. */
-    fprintf(out, "\033[?2026h\0337\033[%d;%dH\033_Ga=p,i=%u,p=1,c=%d,r=%d,C=1,q=2;\033\\"
-                 "\0338\033[?2026l", item->row, item->col, image_id, item->box.cols, item->box.rows);
+    fprintf(out, "\033[?2026h\0337\033[%d;%dH\033_Ga=p,i=%u,p=1,", item->row, item->col, image_id);
+    if (!item->box.native_size) fprintf(out, "c=%d,r=%d,", item->box.cols, item->box.rows);
+    fputs("C=1,q=2;\033\\\0338\033[?2026l", out);
   } else {
     fputs("\0338", out);
   }
@@ -678,7 +683,7 @@ void terminal_image_draw(FILE *out, const TerminalImage *items, int count) {
   int moved = !placements_match(items, count);
   if (moved) fputs("\033_Ga=d,d=A,q=2;\033\\", out);
   for (int i = 0; i < count; i++) {
-    AnimationEntry *entry = moved ? anim_ensure(items[i].path, items[i].box.width_px)
+    AnimationEntry *entry = moved ? anim_ensure(items[i].path)
                                   : anim_find(items[i].path);
     if (!entry || !entry->frame_count) {
       const unsigned char *data;
