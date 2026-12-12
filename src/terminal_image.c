@@ -645,15 +645,15 @@ static void emit_payload(FILE *out, const TerminalImage *item, const unsigned ch
                          size_t size, unsigned image_id) {
   char *payload = clipboard_base64_encode(data, size);
   if (!payload) return;
-  fprintf(out, "\0337\033[%d;%dH", item->row, item->col);
+  if (!image_id) fprintf(out, "\0337\033[%d;%dH", item->row, item->col);
   size_t length = strlen(payload);
   size_t offset = 0;
   do {
     size_t chunk = length - offset < KITTY_CHUNK ? length - offset : KITTY_CHUNK;
     int more = offset + chunk < length;
     if (offset == 0) {
-      fprintf(out, "\033_Ga=T,f=100,c=%d,r=%d,", item->box.cols, item->box.rows);
-      if (image_id) fprintf(out, "i=%u,p=1,C=1,", image_id);
+      if (image_id) fprintf(out, "\033_Ga=t,f=100,i=%u,", image_id);
+      else fprintf(out, "\033_Ga=T,f=100,c=%d,r=%d,", item->box.cols, item->box.rows);
       fprintf(out, "q=2,m=%d;", more);
     } else
       fprintf(out, "\033_Gm=%d;", more);
@@ -661,7 +661,14 @@ static void emit_payload(FILE *out, const TerminalImage *item, const unsigned ch
     fputs("\033\\", out);
     offset += chunk;
   } while (offset < length);
-  fputs("\0338", out);
+  if (image_id) {
+    /* Keep the cursor at the input throughout the upload. Present the small
+     * placement command and the restored cursor in a single terminal frame. */
+    fprintf(out, "\033[?2026h\0337\033[%d;%dH\033_Ga=p,i=%u,p=1,c=%d,r=%d,C=1,q=2;\033\\"
+                 "\0338\033[?2026l", item->row, item->col, image_id, item->box.cols, item->box.rows);
+  } else {
+    fputs("\0338", out);
+  }
   free(payload);
 }
 
@@ -692,7 +699,6 @@ void terminal_image_draw(FILE *out, const TerminalImage *items, int count) {
     size_t size;
     if (!read_animation_frame(entry, entry->frame_index, &data, &size)) continue;
     unsigned id = 0x43000001u + (unsigned)i;
-    if (!moved) fprintf(out, "\033_Ga=d,d=I,i=%u,q=2;\033\\", id);
     emit_payload(out, &items[i], data, size, id);
     if (!moved) g_drawn[i].frame_index = entry->frame_index;
     free(data);

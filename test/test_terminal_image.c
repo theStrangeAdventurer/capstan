@@ -303,7 +303,7 @@ static MunitResult test_animated_playback_frame(const MunitParameter params[],
   FILE *stream = tmpfile();
   munit_assert_not_null(stream);
   char buffer[8192];
-  const char *place = "\0337\033[3;2H\033_Ga=T,f=100,c=8,r=2,i=1124073473,p=1,C=1,";
+  const char *place = "\033[?2026h\0337\033[3;2H\033_Ga=p,i=1124073473,p=1,c=8,r=2,C=1,q=2;\033\\\0338\033[?2026l";
   terminal_image_draw(stream, &item, 1);
   drain(stream, buffer, sizeof(buffer));
   munit_assert_not_null(strstr(buffer, place));
@@ -314,8 +314,9 @@ static MunitResult test_animated_playback_frame(const MunitParameter params[],
     usleep(1000);
   terminal_image_draw(stream, &item, 1);
   drain(stream, buffer, sizeof(buffer));
-  munit_assert_not_null(strstr(buffer, "\033_Ga=d,d=I,i=1124073473,q=2;\033\\"));
+  munit_assert_true(strncmp(buffer, "\033_Ga=t,", 7) == 0);
   munit_assert_not_null(strstr(buffer, place));
+  munit_assert_ptr_equal(strstr(buffer, "\0337"), strstr(buffer, place) + strlen("\033[?2026h"));
   munit_assert_not_null(strstr(buffer, "\0338"));
   fclose(stream);
   stream = tmpfile();
@@ -323,7 +324,8 @@ static MunitResult test_animated_playback_frame(const MunitParameter params[],
   item.row = 1;
   terminal_image_draw(stream, &item, 1);
   drain(stream, buffer, sizeof(buffer));
-  munit_assert_not_null(strstr(buffer, "\033_Ga=d,d=A,q=2;\033\\\0337\033[1;2H"));
+  munit_assert_not_null(strstr(buffer, "\033_Ga=d,d=A,q=2;\033\\"));
+  munit_assert_not_null(strstr(buffer, "\033[?2026h\0337\033[1;2H\033_Ga=p,"));
   munit_assert_null(strstr(buffer, place));
   fclose(stream);
   terminal_image_reset();

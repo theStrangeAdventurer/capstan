@@ -104,7 +104,8 @@ affected.
 - The terminal scales still images. Capstan samples animated GIF/WebP and MP4
   previews at 10 fps with ffmpeg, up to 64 frames and at most the placed pixel
   width. Each visible copy has its own graphics ID. Frame updates replace its
-  previous image at the reserved cell coordinates with cursor movement disabled.
+  previous image at the reserved cell coordinates. The payload uploads with the cursor
+  at the input. A synchronized update encloses positioning, placement and cursor restore.
   Scrolling clears the previous placements before drawing the new layout.
   Without ffmpeg an animated source falls back to its first frame as a still
   image. Silent by design.
