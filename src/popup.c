@@ -401,14 +401,19 @@ int popup_message_contains(int y, int x) {
 
 int popup_message_mouse(void) {
   MEVENT event;
-  if (getmouse(&event) != OK || !g_msgpopup.win) return 1;
+  return getmouse(&event) == OK
+      ? popup_message_mouse_event(event.y, event.x, event.bstate) : 1;
+}
+
+int popup_message_mouse_event(int event_y, int event_x, unsigned long buttons) {
+  if (!g_msgpopup.win) return 1;
   int y, x;
   getbegyx((WINDOW *)g_msgpopup.win, y, x);
-  int row = event.y - y - 2, cell = event.x - x - 2;
+  int row = event_y - y - 2, cell = event_x - x - 2;
   int inside = row >= 0 && row < g_msgpopup.content_rows &&
                cell >= 0 && cell < g_msgpopup.text_width;
-  if (inside && (event.bstate & (BUTTON4_PRESSED | BUTTON5_PRESSED)))
-    return popup_message_handle_key(event.bstate & BUTTON4_PRESSED ? 'k' : 'j');
+  if (inside && (buttons & (BUTTON4_PRESSED | BUTTON5_PRESSED)))
+    return popup_message_handle_key(buttons & BUTTON4_PRESSED ? 'k' : 'j');
   if (!inside && !g_msgpopup.dragging) return 1;
   if (row < 0) row = 0;
   if (row >= g_msgpopup.content_rows) row = g_msgpopup.content_rows - 1;
@@ -416,7 +421,7 @@ int popup_message_mouse(void) {
   if (cell > g_msgpopup.text_width) cell = g_msgpopup.text_width;
   size_t offset = popup_message_offset(g_msgpopup.text, g_msgpopup.text_width,
                                        g_msgpopup.scroll + row, cell);
-  if ((event.bstate & BUTTON1_PRESSED) && !g_msgpopup.dragging) {
+  if ((buttons & BUTTON1_PRESSED) && !g_msgpopup.dragging) {
     g_msgpopup.dragging = 1;
     g_msgpopup.selection_moved = 0;
     g_msgpopup.selection_start = g_msgpopup.selection_end = offset;
@@ -427,7 +432,7 @@ int popup_message_mouse(void) {
     g_msgpopup.selection_end = offset;
     if (offset != g_msgpopup.selection_start) g_msgpopup.selection_moved = 1;
   }
-  if (!(event.bstate & (BUTTON1_RELEASED | BUTTON1_CLICKED))) return 1;
+  if (!(buttons & (BUTTON1_RELEASED | BUTTON1_CLICKED))) return 1;
   int moved = g_msgpopup.dragging && g_msgpopup.selection_moved;
   g_msgpopup.dragging = 0;
   size_t a = g_msgpopup.selection_start, b = g_msgpopup.selection_end;

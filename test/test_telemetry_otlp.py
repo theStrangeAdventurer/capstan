@@ -185,8 +185,7 @@ class OTLPTests(unittest.TestCase):
                     self.assertNotIn('shell.command', attrs)
                     self.assertNotIn('tool.target', attrs)
                 else:
-                    # Preserve the canonical redactor's existing whitespace normalization.
-                    self.assertEqual(attrs['shell.command'], 'echoapi_key=[REDACTED]')
+                    self.assertEqual(attrs['shell.command'], 'echo api_key=[REDACTED]')
                     self.assertEqual(attrs['tool.target'], 'fixture.lua')
             bounded, = [s for s in spans if one(s, 5, 2) == b'tool']
             records = [(bounded, 9)] + [(log, 6) for log in logs

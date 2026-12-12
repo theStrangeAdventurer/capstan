@@ -94,7 +94,7 @@ NCURSES_TERMINFO_DIRS="/usr/share/terminfo:/usr/share/lib/terminfo:/usr/local/sh
 NCURSES_DEFAULT_TERMINFO_DIR="/usr/share/terminfo"
 NCURSES_FALLBACK_SRC="capstan-fallback.src"
 NCURSES_BUILD_MARKER="$NCURSES_INSTALL/.capstan-build-flags"
-NCURSES_EXPECTED_FLAGS="fallbacks=$NCURSES_FALLBACKS terminfo_dirs=$NCURSES_TERMINFO_DIRS default=$NCURSES_DEFAULT_TERMINFO_DIR database=$NCURSES_FALLBACK_SRC disable_db_install=1 single_job=1 out_of_tree=1"
+NCURSES_EXPECTED_FLAGS="fallbacks=$NCURSES_FALLBACKS terminfo_dirs=$NCURSES_TERMINFO_DIRS default=$NCURSES_DEFAULT_TERMINFO_DIR database=$NCURSES_FALLBACK_SRC disable_db_install=1 single_job=1 out_of_tree=1 raw_mouse_events=1"
 
 if [ -f "$NCURSES_INSTALL/lib/libncursesw.a" ] && \
    [ -f "$NCURSES_INSTALL/lib/libtinfow.a" ] && \

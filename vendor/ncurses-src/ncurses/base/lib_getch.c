@@ -543,7 +543,8 @@ _nc_wgetch(WINDOW *win,
 		if (sp->_mouse_inline(sp))
 		    break;
 	    }
-	    if (sp->_maxclick < 0)
+	    /* A zero interval delivers each raw event, including queued releases. */
+	    if (sp->_maxclick <= 0)
 		break;
 	} while
 	    (ch == KEY_MOUSE

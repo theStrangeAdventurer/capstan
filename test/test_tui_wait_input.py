@@ -781,7 +781,7 @@ return {id = "wait_pick_test", command = "/waitpick", history = false,
 
             def link_click(row, col, shift=True):
                 code = 32 + (4 if shift else 0)
-                if ((b'\x1b[?1006h' in screen or b'\x1b[?1006;1000h' in screen) or b'\x1b[?1006;1000h' in screen):
+                if (b'\x1b[?1006h' in screen or b'\x1b[?1006;1000h' in screen):
                     modifier = 4 if shift else 0
                     send(f"\x1b[<{modifier};{col};{row}M\x1b[<{modifier};{col};{row}m")
                 else:
@@ -790,7 +790,7 @@ return {id = "wait_pick_test", command = "/waitpick", history = false,
                              b"\x1b[M" + bytes((32 + 3, 32 + col, 32 + row)))
 
             def link_shift_click(row, col):
-                if ((b'\x1b[?1006h' in screen or b'\x1b[?1006;1000h' in screen) or b'\x1b[?1006;1000h' in screen):
+                if (b'\x1b[?1006h' in screen or b'\x1b[?1006;1000h' in screen):
                     send(f"\x1b[<4;{col};{row}M\x1b[<4;{col};{row}m")
                 else:
                     os.write(master, b"\x1b[M" + bytes((32 + 4, 32 + col, 32 + row)) +
@@ -875,7 +875,7 @@ return {id = "wait_pick_test", command = "/waitpick", history = false,
                     placement = match
                 assert placement, "no absolute placement to click"
                 row, col = int(placement.group(1)), int(placement.group(2))
-                if ((b'\x1b[?1006h' in screen or b'\x1b[?1006;1000h' in screen) or b'\x1b[?1006;1000h' in screen):
+                if (b'\x1b[?1006h' in screen or b'\x1b[?1006;1000h' in screen):
                     press = f"\x1b[<0;{col + 1};{row + 1}M\x1b[<0;{col + 1};{row + 1}m"
                     send(press)
                 else:
@@ -913,7 +913,7 @@ return {id = "wait_pick_test", command = "/waitpick", history = false,
                 # still start at the top of the pane, not image-height rows lower.
                 until(lambda: b"TAIL_MARKER" in screen, "text below the off-screen band")
                 start = bytes(screen).count(b"\x1b_Ga=T,f=100")
-                sgr_mouse = ((b'\x1b[?1006h' in screen or b'\x1b[?1006;1000h' in screen) or b'\x1b[?1006;1000h' in screen)
+                sgr_mouse = (b'\x1b[?1006h' in screen or b'\x1b[?1006;1000h' in screen)
                 for _ in range(10):
                     # Wheel up over the message pane: 3 lines per event.
                     if sgr_mouse:
@@ -1060,7 +1060,7 @@ return {id = "wait_pick_test", command = "/waitpick", history = false,
                 # Status shares the command row; the fold marker is next.
                 row = 4 if manual else 7  # Session overlay reserves no chat rows.
                 def click():
-                    if ((b'\x1b[?1006h' in screen or b'\x1b[?1006;1000h' in screen) or b'\x1b[?1006;1000h' in screen):
+                    if (b'\x1b[?1006h' in screen or b'\x1b[?1006;1000h' in screen):
                         send(f"\x1b[<0;3;{row}M\x1b[<0;3;{row}m")
                     else:
                         # Older xterm terminfo advertises the X10 protocol.

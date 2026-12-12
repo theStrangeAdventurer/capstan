@@ -1824,7 +1824,7 @@ int main(int argc, char *argv[]) {
         MEVENT toast_event;
         if (getmouse(&toast_event) == OK) {
           if (popup_message_contains(toast_event.y, toast_event.x))
-            popup_message_handle_key(ch);
+            popup_message_mouse_event(toast_event.y, toast_event.x, toast_event.bstate);
           else {
             popup_close_message();
             handle_mouse_event(&toast_event);
