@@ -198,7 +198,14 @@ end}
                               for r in records()))
             os.write(master, b'\x03')
             until(lambda: b'\x1b]0;\x07\x1b[23;0t' in output)
-            assert proc.wait(timeout=5) == -signal.SIGINT
+            # endwin can still write after the OSC restore marker. Drain the
+            # PTY until exit so terminal teardown cannot block on unread output.
+            deadline = time.monotonic() + 5
+            while proc.poll() is None:
+                assert time.monotonic() < deadline, 'resumed TUI did not exit'
+                if select.select([master], [], [], 0.02)[0]:
+                    os.read(master, 65536)
+            assert proc.returncode == -signal.SIGINT
         print(f'PASS TUI title and Herdr lifecycle: {mode}')
     finally:
         if proc.poll() is None:
