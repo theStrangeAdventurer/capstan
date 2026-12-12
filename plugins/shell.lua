@@ -124,7 +124,12 @@ function plugin.handler(ctx)
 	local redacted_stdout = redact_secrets(result.stdout or "")
 	local redacted_stderr = redact_secrets(result.stderr or "")
 
-	local out = string.format("[exit %d]", result.exit)
+	local out
+	if result.cancelled then
+		out = "[cancelled by user]"
+	else
+		out = string.format("[exit %d]", result.exit)
+	end
 	if result.timed_out then
 		out = out .. " TIMED OUT after " .. tostring(timeout) .. "s"
 	end
@@ -140,7 +145,7 @@ function plugin.handler(ctx)
 	local header = "Shell: " .. display_command .. "\n"
 	return header .. visible_output,
 		out,
-		result.exit == 0 and not result.timed_out,
+		result.exit == 0 and not result.timed_out and not result.cancelled,
 		{ shell_output_start = #header }
 end
 

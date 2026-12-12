@@ -68,8 +68,8 @@ provider components. Missing cached/reasoning details remain absent in telemetry
 Only successful nonempty responses that finish without any valid usage counters
 fall back to local estimates. Text, reasoning and tool names/arguments are counted
 once at completion, independently of SSE chunk boundaries. Estimates never appear
-as measured telemetry. Empty retries, failed transfers, suppressed child streams
-and background reviews do not overwrite the foreground count with estimates.
+as measured telemetry. Empty retries, failed transfers and suppressed child
+streams do not overwrite the foreground count with estimates.
 A provider that omits usage for one request can therefore use the fallback on
 that request; capability is not guessed from the absence of early stream usage.
 
@@ -139,10 +139,7 @@ submissions are held in the bounded FIFO described in
 [Queued input](queued-input.md); they do not create another placeholder or call
 Lua concurrently. When the run's `on_done` callback clears the active state,
 the main loop adds the queued items as separate consecutive user messages,
-creates one placeholder, and dispatches one batch run. Completion review is an
-exception: TUI yields the foreground slot while the immutable reviewer runs, so
-new input can dispatch immediately. The old review cannot resume repairs or clear
-the foreground state after newer input; see [completion review](completion-review.md).
+creates one placeholder, and dispatches one batch run.
 
 ```text
 add_message(text, MSG_USER)
@@ -181,16 +178,6 @@ The runtime:
 6. Appends text chunks to the current agent placeholder.
 7. If the final stream result contains tool calls, executes tools and recurses
    with appended `{role="tool"}` messages.
-8. When [completion review](completion-review.md) is enabled (default false),
-   `request_completion` with `review` starts a background snapshot reviewer.
-   The model uses `review` only when the user explicitly asks to review a
-   result or changes; `ready` finishes the turn without review. Plain terminal
-   prose is conversation and never starts review, even after tools. During
-   repairs it stops with blocked/unconfirmed acceptance instead of bypassing
-   re-review. Explicit `question` and `blocked` finish without review; blocked
-   is not success. Successful validation does not bypass the gate. Findings
-   resume the parent for bounded repairs and re-review; incomplete review
-   fails closed.
 
 Headless `capstan run` builds the same message shape and calls
 `capstan.agent.run` directly, with callbacks that buffer final stdout instead of
@@ -221,8 +208,7 @@ must not be changed solely to construct an ad-hoc validation harness.
 For user-visible progress, the model gives one short intent line before a
 non-trivial tool batch or phase change. Text accompanying tool calls is shown
 immediately, including after workspace mutations; a no-tool draft streams like
-ordinary assistant text. Explicit review scope is never streamed as a draft —
-the verdict arrives separately. Tool status blocks also use
+ordinary assistant text. Tool status blocks also use
 deterministic phase labels such as `Reading`, `Editing`, and `Validating` when
 the model emits no annotation. Their muted gray italic styling remains lighter
 than fully dimmed secondary UI text and continues across internal

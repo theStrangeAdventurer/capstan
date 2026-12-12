@@ -20,7 +20,7 @@ The existing local formats below remain unchanged.
 - One top-level execution is one trace, including in TUI. Session identity is
   captured at start, not looked up when asynchronous work completes. Child runs
   inherit explicit parent context. Model attempts and tools get separate spans;
-  compaction, title generation and completion review have distinct purposes.
+  compaction and title generation have distinct purposes.
 - Lua lifecycle ownership settles descendants on terminal success, error or
   cancellation, including protected exceptions, and ignores repeated finishes.
   Abrupt process death cannot guarantee delivery; native cleanup counts unfinished
@@ -52,7 +52,7 @@ The existing local formats below remain unchanged.
   vocabulary for `error.category`, never classification of raw error text. Only allowlisted finite nonnegative numeric measurements
   (counts, durations, token usage, stream timings and HTTP/curl statistics) pass.
   Names are `run`, `model`, `tool`, `agent.run`, `agent.model`, `agent.tool`,
-  `subagent`, `compaction`, `title`, `completion_review`; others become `operation`.
+  `subagent`, `compaction`, `title`; others become `operation`.
 - Export strings pass through canonical `agent.redact.text`, then UTF-8/control
   normalization. Redactor errors or a missing module use `[REDACTION_FAILED]`,
   never a weaker fallback. Redacted strings over 128 bytes or containing NUL
@@ -358,8 +358,7 @@ fail-closed: a write failure stops the agent through its normal completion path
 before further model or tool work, rather than unwinding the Lua runtime or
 silently publishing an incomplete trace. Model start records the effective
 provider, model, profile, reasoning effort, reasoning-continuity mode, request
-body size, and cycle purpose (`agent`, `empty_response_retry`, or
-`completion_review`). Model completion includes duration, first
+body size, and cycle purpose (`agent` or `empty_response_retry`). Model completion includes duration, first
 output/reasoning/text/tool latency, provider usage, output sizes, HTTP and curl
 status, actual byte counts, chunk and redirect counts. Optional latency,
 usage, and transport values are JSON `null` when unavailable; zero is reserved
@@ -474,14 +473,3 @@ Adapter/export errors are best-effort and do not prevent the actual save.
 
 Coverage: agent selected-session test checks explicit context delivery, stale
 session rejection and disk restoration; cross-mode telemetry tests cover CLI/TUI.
-
-## Completion review lifecycle
-
-The [completion gate](completion-review.md) creates a `completion_review`
-operation at the first ready attempt and supplies it as scheduler telemetry
-parent. Its lifetime includes queueing, review, repairs and rechecks. Terminal
-metadata includes cycles, request count and stage/reason; parent completion also
-carries completion status and review error. These events do not replace the
-canonical exporter attribute allowlist or authorize exporting snapshot contents.
-Incomplete review is not a clean verdict. Review and parent finalization retain
-separate ownership to avoid duplicate terminal publication.

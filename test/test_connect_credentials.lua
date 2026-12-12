@@ -182,7 +182,7 @@ assert(live.providers.deepseek.api_key == nil)
 secret, selected = 'fixture-immediate-request', 1
 assert(connect.handler(ctx('deepseek')):find('Connected:', 1, true))
 expected = secret
-assert(live.run({provider = 'deepseek', tools = {}, completion_review = false}, {on_text = noop}))
+assert(live.run({provider = 'deepseek', tools = {}}, {on_text = noop}))
 assert(request_count == 1 and live.providers.deepseek.api_key == nil)
 local rejected
 package.loaded['agent.hooks'].run = function(stage, value)
@@ -192,7 +192,7 @@ package.loaded['agent.hooks'].run = function(stage, value)
     end
     return value
 end
-live.run({provider = 'deepseek', tools = {}, completion_review = false},
+live.run({provider = 'deepseek', tools = {}},
     {on_text = noop, on_done = function(result) rejected = result end})
 assert(rejected and not rejected.ok and request_count == 1)
 live.shutdown_background()

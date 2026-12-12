@@ -24,6 +24,11 @@ const char *process_manager_owner(void);
 void process_manager_set_task(const char *task_id);
 const char *process_manager_task(void);
 void process_manager_stop_task(const char *task_id);
+/* User-requested stop (Esc) for the foreground operation. Detached tasks do
+ * not consume it; it clears when a new foreground operation starts. */
+void process_manager_request_stop(void);
+int process_manager_stop_requested(void);
+void process_manager_clear_stop_request(void);
 /* Adopt a direct, unreaped child with its own process group. Manager owns waitpid
  * and signals from this point. out_fd/err_fd are transferred (-1: protocol owned).
  * Returns 0 on failure; caller still owns child and descriptors in that case. */
@@ -58,6 +63,8 @@ int process_manager_close_owner(const char *owner);
 char *process_manager_output(const char *id, int stderr_stream);
 /* Only synchronous shell compatibility uses raw output; never render it. */
 char *process_manager_raw_output(const char *id, int stderr_stream);
+char *process_manager_raw_output_bytes(const char *id, int stderr_stream,
+                                       size_t *size);
 void process_manager_shutdown(void);
 long long process_manager_now_ms(void);
 #endif

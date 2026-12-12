@@ -75,7 +75,7 @@ generation=2
 assert(runtime.list_models('openai_siwc') and gets==2)
 local function run()
     done=nil
-    return runtime.run({messages={{role='user',content='test'}},completion_review=false,
+    return runtime.run({messages={{role='user',content='test'}},
         tools={{type='function',['function']={name='probe',parameters={type='object'}}}}},
         {on_text=noop,on_history=function(v) history=v end,on_done=function(v) done=v end})
 end
@@ -103,14 +103,14 @@ local replay = require('agent.openai_siwc_responses').build_request({model='visi
 assert(replay.input[#replay.input].phase == 'final_answer')
 assert(accesses[#accesses]=='fixture-account')
 assert(runtime.run({provider='openai_siwc',provider_snapshot=child_snapshot,depth=1,
-    messages={{role='user',content='child'}},tools={},completion_review=false},
+    messages={{role='user',content='child'}},tools={}},
     {on_text=noop,on_done=function(v) done=v end}))
 assert(accesses[#accesses]=='fixture-account')
 complete({{type='message',id='child',role='assistant',content={{type='output_text',text='child done'}}}},'child done')
 assert(done.ok)
 selected='fixture-account'
 local before_switch=#requests
-runtime.run({provider='openai_codex',messages=restored,tools={},completion_review=false},
+runtime.run({provider='openai_codex',messages=restored,tools={}},
     {on_done=function(v) done=v end})
 assert(not done.ok and done.error:find('Incompatible native Responses history',1,true))
 assert(#requests==before_switch)
@@ -221,7 +221,7 @@ assert(not done.error:find('fixture-secret',1,true))
 local function effort_run(model, effort, default)
     done=nil
     return runtime.run({model=model,reasoning_effort=effort,reasoning_effort_default=default,
-        messages={{role='user',content='reasoning'}},tools={},completion_review=false},
+        messages={{role='user',content='reasoning'}},tools={}},
         {on_text=noop,on_done=function(v) done=v end})
 end
 for _, case in ipairs({{'visible-z','high'}, {'visible-a','medium'}}) do
@@ -252,7 +252,7 @@ assert(restored[1].responses.account_id == 'fixture-account')
 local foreign = json.decode(json.encode(restored))
 foreign[1].responses.account_id = 'fixture-other'
 local before_foreign = #requests
-assert(not runtime.run({provider='openai_siwc', messages=foreign, tools={}, completion_review=false},
+assert(not runtime.run({provider='openai_siwc', messages=foreign, tools={}},
     {on_done=function(v) done=v end}))
 assert(not done.ok and done.error:find('not bound', 1, true) and #requests == before_foreign)
 -- The combined picker must expose SIWC failures without inventing fallback rows.
@@ -289,7 +289,7 @@ local access_count, request_count=#accesses,#requests
 capstan.runtime_options={isolated=true}
 package.loaded['agent.runtime']=nil
 local isolated=require('agent.runtime')
-assert(not isolated.run({provider='openai_siwc',tools={},completion_review=false},
+assert(not isolated.run({provider='openai_siwc',tools={}},
     {on_done=function(v) done=v end}))
 assert(done.error:find('isolated',1,true) and #accesses==access_count and #requests==request_count)
 assert(not table.concat(logs):find('fixture-secret',1,true))

@@ -130,7 +130,7 @@ def run(binary):
             send('\x1b[200~draft\x1b[201~')
             until(lambda: b'draft' in screen, 'draft input')
             paint('[ Background processes: 1 | /processes for details ]')
-            if b'\x1b[?1006h' in screen:
+            if (b'\x1b[?1006h' in screen or b'\x1b[?1006;1000h' in screen):
                 send(f'\x1b[<0;{width - 3};1M\x1b[<0;{width - 3};1m')
             else:
                 os.write(master, b'\x1b[M' + bytes((32, 32 + width - 3, 33)) +
@@ -162,7 +162,7 @@ def run(binary):
 
             # The hidden indicator must no longer accept clicks.
             assert 'Background processes:' not in paint('INSERT')
-            if b'\x1b[?1006h' in screen:
+            if (b'\x1b[?1006h' in screen or b'\x1b[?1006;1000h' in screen):
                 send(f'\x1b[<0;{width - 3};1M\x1b[<0;{width - 3};1m')
             else:
                 os.write(master, b'\x1b[M' + bytes((32, 32 + width - 3, 33)) +

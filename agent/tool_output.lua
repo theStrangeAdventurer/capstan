@@ -37,7 +37,7 @@ function M.bound(text)
     local original_bytes = #sanitized
     local candidate = line_cut and sanitized:sub(1, line_cut - 1) or sanitized
     local suffix = string.format(
-        "\n\n[Tool output truncated: %d bytes; use a narrower query or a paged read.]",
+        "\n\n[Tool output truncated: %d bytes; narrow the query, or read text files with file_read offset/limit.]",
         original_bytes
     )
     local prefix = logging.truncate(candidate, math.max(0, max_bytes - #suffix), "")

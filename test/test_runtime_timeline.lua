@@ -50,20 +50,6 @@ end
 permit = {check = function() return 'ask' end, prompt = function()
     clock = clock + 37; return 'allow'
 end}
--- Snapshot authorization inherits run grants without prompting or widening scope.
-do
-    capstan.workspace_root = '/work'
-    local grant = {allowed_targets = {file_read = {['/work/file.txt'] = true}}}
-    assert(tools.review_read_allowed('/work/file.txt', grant))
-    assert(not tools.review_read_allowed('/work/other.txt', grant))
-    assert(not tools.review_read_allowed('/elsewhere/file.txt', {yolo = true}))
-    assert(not tools.review_read_allowed('/work/.env', {yolo = true}))
-    local saved_check = permit.check
-    permit.check = function() return 'deny' end
-    assert(not tools.review_read_allowed('/work/file.txt', grant))
-    permit.check = saved_check
-    capstan.workspace_root = nil
-end
 assert(call('probe'))
 local wait = find('permission_wait')[1]
 assert(wait.ended and wait.ok and wait.final.duration_ms == 37)
@@ -269,7 +255,7 @@ do
     local sent, response, history, done
     http.post_stream = function(_, body, _, callback) sent=json.decode(body); response=callback end
     local messages = {{role='user',content='inspect'}}
-    assert(runtime.run({messages=messages,tools=available,completion_review=false}, {
+    assert(runtime.run({messages=messages,tools=available}, {
         on_history=function(value) history=value end, on_done=function(r) done=r end,
     }))
     response('data: '..json.encode({choices={{delta={tool_calls={{index=0,id='saved-call',
@@ -285,7 +271,7 @@ do
     assert(decoded[3].content=='finished')
     messages[#messages+1]={role='assistant',content='UI status plus finished',model_history_json=history}
     messages[#messages+1]={role='user',content='continue'}
-    assert(runtime.run({messages=messages,tools=available,completion_review=false}, {}))
+    assert(runtime.run({messages=messages,tools=available}, {}))
     local seen=0
     for _,m in ipairs(sent.messages) do
         assert(m.content~='UI status plus finished')
@@ -296,145 +282,6 @@ do
     response('data: {"choices":[{"delta":{"content":"ack"}}]}\n\n',false)
     response(nil,true)
     http.post_stream=saved_post
-    callbacks={}
-end
--- Reviewer restrictions preserve provider wire format after before_request.
-do
-    local hooks = package.loaded['agent.hooks']
-    local saved_hook, saved_post = hooks.run, http.post_stream
-    runtime.providers.fixture.routing = {sort = 'throughput'}
-    local read = {type = 'function', ['function'] = {name = 'file_read',
-        parameters = {type = 'object', properties = {}}}}
-    for _, format in ipairs({'chat', 'responses', 'empty'}) do
-        local sent, done
-        hooks.run = function(stage, ctx)
-            if stage ~= 'before_request' then return ctx end
-            assert(ctx.request.provider.sort == 'throughput')
-            assert(#ctx.request.tools == 1 and ctx.request.tools[1]['function'].name == 'file_read')
-            local definition = format == 'chat' and read or {type = 'function',
-                name = 'file_read', parameters = read['function'].parameters, strict = true}
-            ctx.request.tools = format == 'empty' and {} or {definition,
-                {type = 'function', name = 'shell'},
-                {type = 'function', ['function'] = {name = 'file_write'}},
-                {type = 'web_search'}, {type = 'function'},
-                {type = 'custom', name = 'file_read'}}
-            ctx.request.tool_choice = {type = 'function', name = 'shell'}
-            return ctx
-        end
-        http.post_stream = function(_, body, _, callback)
-            sent = json.decode(body)
-            callback('data: {"choices":[{"delta":{"content":"review done"}}]}\n\n', false)
-            callback(nil, true)
-        end
-        assert(runtime.run({depth = 1, tools = {}, reviewer = {tools = {read}},
-            update_status = false, update_usage = false}, {on_done = function(r) done = r end}))
-        assert(done.ok)
-        assert(sent.provider.sort == 'throughput')
-        if format == 'empty' then
-            assert(sent.tools == nil and sent.tool_choice == nil)
-        else
-            assert(#sent.tools == 1 and sent.tool_choice == 'auto')
-            if format == 'responses' then
-                assert(sent.tools[1].name == 'file_read' and sent.tools[1]['function'] == nil)
-                assert(sent.tools[1].strict == true and sent.tools[1].parameters.type == 'object')
-            else
-                assert(sent.tools[1]['function'].name == 'file_read')
-            end
-        end
-    end
-    hooks.run, http.post_stream = saved_hook, saved_post
-    runtime.providers.fixture.routing = nil
-end
--- Runtime cancellation must propagate its reason into review cleanup, not
--- leave a released review advertised as active to the next conversation turn.
-do
-    local review = require('agent.completion_review')
-    local snapshots = require('agent.review_snapshot')
-    local saved_new, saved_capture = review.new, snapshots.capture
-    local controller
-    snapshots.capture = function()
-        return {version='cleanup-snapshot', release=noop,
-            full_fingerprint = function() return 'cleanup-fingerprint' end}
-    end
-    review.new = function(...)
-        controller=saved_new(...)
-        return controller
-    end
-    local _, _, cancel = runtime.run({tools={},completion_review=true,
-        process_owner='runtime-cleanup-test',update_status=false,update_usage=false}, {})
-    controller:attempt('held draft','review')
-    cancel()
-    local state=review.state('runtime-cleanup-test',controller.context.workspace_root)
-    assert(#state==1 and state[1].stage=='cancelled' and state[1].result=='cancelled')
-    review.new, snapshots.capture = saved_new, saved_capture
-    callbacks={}
-end
--- Review-enabled conversation streams each delta before transport completion;
--- explicit completion alone is held and delivered via the event callback.
-do
-    local review = require('agent.completion_review')
-    local saved_new = review.new
-    local context, attempted
-    review.new = function(_, ctx)
-        context = ctx
-        return {dispose=noop, poll=noop, consume=function() return true end,
-            attempt=function(_, text, kind) attempted={text,kind}; ctx.waiting('fixture-review',0) end}
-    end
-    callbacks={}
-    local visible, events, done, waiting = '', {}, false, false
-    local opts={tools={}, completion_review=true, update_status=false, update_usage=false}
-    local observers={on_text=function(s) visible=visible..s end,
-        on_review_result=function(s) events[#events+1]=s end,
-        on_review_wait=function(id,cycle) assert(id=='fixture-review' and cycle==0); waiting=true end,
-        on_done=function() done=true end}
-    assert(runtime.run(opts,observers))
-    callbacks[1]('data: {"choices":[{"delta":{"content":"first "}}]}\n\n',false)
-    assert(visible=='first ' and not done and not attempted)
-    callbacks[1]('data: {"choices":[{"delta":{"content":"second"}}]}\n\n',false)
-    assert(visible=='first second' and not done)
-    callbacks[1](nil,true)
-    assert(done and visible=='first second' and #events==0)
-    callbacks={}; done=false; visible=''
-    assert(runtime.run(opts,observers))
-    callbacks[1]('data: '..json.encode({choices={{delta={tool_calls={{index=0,id='complete',
-        type='function',['function']={name='request_completion',
-        arguments=json.encode({status='review',text='held result'})}}}}}}})..'\n\n',false)
-    callbacks[1](nil,true)
-    assert(waiting and not done and attempted[1]=='held result' and visible=='')
-    context.finalize('Review fixture-review completed','ready')
-    assert(done and visible=='' and #events==1 and events[1]=='Review fixture-review completed')
-    review.new=saved_new
-    callbacks={}
-end
--- Repairs resume the main executor with explicit action, not reviewer scope.
-do
-    local review = require('agent.completion_review')
-    local saved_new, saved_post = review.new, http.post_stream
-    local context, response, sent
-    review.new = function(_, ctx)
-        context = ctx
-        return {dispose=noop, poll=noop, consume=function() return true end,
-            attempt=function() end}
-    end
-    http.post_stream = function(_, body, _, callback)
-        sent, response = json.decode(body), callback
-    end
-    assert(runtime.run({messages={{role='user',content='Review only; do not change files'}},
-        tools=available,completion_review=true,update_status=false,update_usage=false}, {}))
-    response('data: '..json.encode({choices={{delta={tool_calls={{index=0,id='review',
-        type='function',['function']={name='request_completion',
-        arguments=json.encode({status='review',text='review scope'})}}}}}}})..'\n\n',false)
-    response(nil,true)
-    context.resume(json.encode({issues={{id='issue-1'}}}))
-    local instruction = sent.messages[#sent.messages]
-    assert(instruction.role=='user' and instruction.content:find('main executor',1,true))
-    assert(instruction.content:find('Fix now',1,true))
-    assert(instruction.content:find('request_completion',1,true))
-    local names={}
-    for _, tool in ipairs(sent.tools) do names[tool['function'].name]=true end
-    assert(names.probe and names.request_completion and not names.submit_review)
-    context.finalize('repair fixture ended','blocked')
-    review.new, http.post_stream = saved_new, saved_post
     callbacks={}
 end
 -- Actual consecutive user turns must not clear usage before starting SSE.

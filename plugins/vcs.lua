@@ -95,14 +95,14 @@ local function page(args, authorized)
         if #order > 8 then snapshots[table.remove(order, 1)] = nil end
     end
     local output = snapshot.output
-    if offset > #output or (offset < #output and output:byte(offset+1) >= 128 and output:byte(offset+1) < 192) then
+    local utf8_helpers = require('agent.utf8')
+    if offset > #output or (offset < #output and utf8_helpers.is_continuation(output:byte(offset+1))) then
         return nil, 'offset is outside the snapshot or splits a UTF-8 character'
     end
     local budget = require('agent.tool_output').limits()
     local size = math.min(#output-offset, budget)
     while true do
-        while size > 0 and offset+size < #output and
-            output:byte(offset+size+1) >= 128 and output:byte(offset+size+1) < 192 do size=size-1 end
+        size = utf8_helpers.boundary(output, offset+size) - offset
         local done = offset+size == #output
         local encoded = json.encode({adapter=snapshot.adapter, operation=snapshot.operation,
             output=output:sub(offset+1,offset+size), snapshot=snapshot.id, offset=offset,

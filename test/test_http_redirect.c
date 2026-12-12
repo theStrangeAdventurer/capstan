@@ -1,5 +1,6 @@
 #include "http.h"
 #include "munit.h"
+#include "process_manager.h"
 #include <arpa/inet.h>
 #include <lauxlib.h>
 #include <lua.h>
@@ -680,10 +681,12 @@ static MunitResult test_background_post_response_does_not_set_loading(
   munit_assert_true(http_has_background_work());
   lua_pop(L, 2);
 
+  process_manager_request_stop();
   for (int i = 0; i < 100 && response_done_calls == 0; i++) {
     http_poll_limited(L, 1);
     usleep(10000);
   }
+  process_manager_clear_stop_request();
 
   munit_assert_int(response_done_calls, ==, 1);
   munit_assert_int(response_status, ==, 200);
@@ -792,6 +795,13 @@ static MunitResult test_wait_frame_services_input_only_in_tui(
   munit_assert_int(wait_pump_calls, >, 0);
   munit_assert_int(wait_render_calls, ==, 0);
   munit_assert_int(lua_gettop(L), ==, 0);
+
+  process_manager_request_stop();
+  int rc = luaL_dostring(L,
+      "local status, err = http.get('http://127.0.0.1:1'); "
+      "assert(status == 0 and err:lower():find('abort', 1, true), err)");
+  process_manager_clear_stop_request();
+  munit_assert_int(rc, ==, LUA_OK);
 
   http_set_headless(1);
   wait_pump_calls = 0;

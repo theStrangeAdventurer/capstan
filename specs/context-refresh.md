@@ -11,8 +11,8 @@ same skills and wiki state through the filesystem itself.
 - `agent/runtime.lua` rescans context metadata at the start of every top-level
   `runtime.run` — TUI dispatch, headless `capstan run`, ACP requests and
   background tasks — right before `_G.system_prompt` is captured for the run.
-- Runs that pass an explicit `system_prompt` (subagents, completion review,
-  dedicated model runs) never rescan. A run keeps one consistent prompt for
+- Runs that pass an explicit `system_prompt` (subagents and dedicated model
+  runs) never rescan. A run keeps one consistent prompt for
   all its tool continuations; freshness applies at run boundaries.
 - The rescan re-renders the same prompt blocks as startup: skills index and
   summary, wiki index and summary, `capstan.skill_roots`, `capstan.wiki_path`

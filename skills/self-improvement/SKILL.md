@@ -256,7 +256,6 @@ implementation assistant's instructions:
 - Pass a minimal profile snapshot with a registered `name` (such as
   `implement`), a task-specific `prompt`, and an `allowed_tools` map. The flag
   above does not suppress profile instructions or replace the base prompt.
-- Set `completion_review = false` when the task must not start completion review.
 - Preserve the active provider/model/reasoning selection explicitly when
   supplying a profile; do not assume profile overrides inherit that selection.
 - Narrow tools to the task, preserve normal permissions and workspace limits,

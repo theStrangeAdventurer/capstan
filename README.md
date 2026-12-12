@@ -8,8 +8,6 @@
 
 *If you find this project interesting, consider giving it a ⭐ — it helps more people discover Capstan.*
 
-![Capstan animated startup](docs/assets/start-screen.gif)
-
 ![Capstan in different terminal themes](docs/assets/themes-demo.gif)
 
 Capstan combines a native ncurses interface, headless automation, explicit tool
@@ -282,7 +280,6 @@ return {
   order = 40,
   reasoning_effort = "high",
   readonly = true,
-  completion_review = false,
   allowed_tools = {
     fetch = true,
     file_read = true,
@@ -433,9 +430,11 @@ capstan run --yolo --prompt "Run the test suite and fix the failure"
 
 Model-initiated tools pass through profile availability and permissions:
 
-- `file_read` — read files or list directories, including batched reads;
+- `file_read` — read files or list directories, including batched reads and
+  `offset`/`limit` line paging;
 - `file_write` — create or overwrite a file;
 - `file_edit` — replace an exact fragment safely;
+- `grep` — search readable files by regex with `path`, `include` and `limit` (requires `rg`);
 - `shell` — execute a bounded non-interactive subprocess;
 - `fetch` — fetch an HTTP or HTTPS URL;
 - `logs` — inspect recent Capstan runtime logs;

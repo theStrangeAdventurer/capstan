@@ -2,7 +2,6 @@
 #include "dyn_arr.h"
 #include "log.h"
 #include "permit.h"
-#include "review_snapshot.h"
 #include "shell_process.h"
 #include "process_manager.h"
 #include "background_work.h"
@@ -474,6 +473,8 @@ static int l_tools_shell(lua_State *L) {
     lua_setfield(L, -2, "stderr");
     lua_pushboolean(L, 0);
     lua_setfield(L, -2, "timed_out");
+    lua_pushboolean(L, 0);
+    lua_setfield(L, -2, "cancelled");
     log_shell_done(-1, 0, now_ms() - started_ms, command);
     return 1;
   }
@@ -487,6 +488,8 @@ static int l_tools_shell(lua_State *L) {
   lua_setfield(L, -2, "stderr");
   lua_pushboolean(L, result.timed_out);
   lua_setfield(L, -2, "timed_out");
+  lua_pushboolean(L, result.cancelled);
+  lua_setfield(L, -2, "cancelled");
 
   log_shell_done(result.exit_code, result.timed_out, now_ms() - started_ms,
                  command);
@@ -524,7 +527,8 @@ static int l_tools_exec(lua_State *L) {
   lua_newtable(L);
   lua_pushinteger(L, started ? result.exit_code : -1);
   lua_setfield(L, -2, "exit");
-  lua_pushstring(L, started ? result.stdout_text : "");
+  lua_pushlstring(L, started ? result.stdout_text : "",
+                  started ? result.stdout_size : 0);
   lua_setfield(L, -2, "stdout");
   lua_pushstring(L, started ? result.stderr_text : "failed to start process");
   lua_setfield(L, -2, "stderr");
@@ -532,6 +536,8 @@ static int l_tools_exec(lua_State *L) {
   lua_setfield(L, -2, "truncated");
   lua_pushboolean(L, started && result.timed_out);
   lua_setfield(L, -2, "timed_out");
+  lua_pushboolean(L, started && result.cancelled);
+  lua_setfield(L, -2, "cancelled");
   if (started)
     shell_process_result_free(&result);
   return 1;
@@ -662,13 +668,21 @@ static int l_tools_background_context(lua_State *L) {
   }
   return 4;
 }
+static int l_tools_stop_requested(lua_State *L) {
+  lua_pushboolean(L, process_manager_stop_requested());
+  return 1;
+}
+static int l_tools_clear_stop_request(lua_State *L) {
+  (void)L;
+  process_manager_clear_stop_request();
+  return 0;
+}
 static int l_tools_background_cancelled(lua_State *L) {
   lua_pushboolean(L, background_work_cancelled(luaL_checkstring(L, 1)));
   return 1;
 }
 void tools_init(lua_State *L) {
   lua_newtable(L);
-  review_snapshot_init(L);
   lua_pushcfunction(L, l_tools_background_context);
   lua_setfield(L, -2, "background_context");
   lua_pushcfunction(L, l_tools_background_register);
@@ -679,6 +693,10 @@ void tools_init(lua_State *L) {
   lua_setfield(L, -2, "background_update");
   lua_pushcfunction(L, l_tools_background_cancelled);
   lua_setfield(L, -2, "background_cancelled");
+  lua_pushcfunction(L, l_tools_stop_requested);
+  lua_setfield(L, -2, "stop_requested");
+  lua_pushcfunction(L, l_tools_clear_stop_request);
+  lua_setfield(L, -2, "clear_stop_request");
   lua_pushcfunction(L, l_tools_shell);
   lua_setfield(L, -2, "shell");
   lua_pushcfunction(L, l_tools_exec);

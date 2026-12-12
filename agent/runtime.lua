@@ -325,48 +325,13 @@ local function agent_config_boolean(field)
     return nil
 end
 
-local review_config = require('agent.review_config')
-local completion_review = require('agent.completion_review')
 local root_polls = {}
--- Review presentation is owned by live reviews, not the foreground reply.
--- Keep the oldest active label stable; completing another run cannot erase it.
-local review_statuses, review_status_serial = {}, 0
-local function set_review_status(owner, text)
-    if text then
-        if not review_statuses[owner] then
-            review_status_serial = review_status_serial + 1
-            review_statuses[owner] = {serial = review_status_serial}
-        end
-        review_statuses[owner].text = text
-    else
-        if not review_statuses[owner] then return end
-        review_statuses[owner] = nil
-    end
-    local first, count = nil, 0
-    for _, entry in pairs(review_statuses) do
-        count = count + 1
-        if not first or entry.serial < first.serial then first = entry end
-    end
-    local label = first and first.text
-    if count > 1 then label = label .. ' (+' .. (count - 1) .. ')' end
-    if agent.set_review_status then agent.set_review_status(label) end
-end
-
 local empty_terminal_instruction = [[
 Continue from the available tool results. If the task is complete, provide a
 concise final result and validation summary. Otherwise perform the next
 necessary action. Mention any blocker or remaining uncertainty, and never
 return an empty response.
 ]]
-
-local function completion_review_settings(opts, profile, run_depth)
-    if run_depth > 0 or opts.purpose == 'compaction' then return review_config.normalize(false) end
-    local configured = config_table('agent')
-    local value = opts.completion_review
-    if value == nil and configured then value=configured.completion_review end
-    if value == nil and profile then value=profile.completion_review end
-    return review_config.normalize(value,run_depth)
-end
 
 local function preserve_reasoning_enabled(opts)
     if opts and opts.preserve_reasoning ~= nil then
@@ -717,11 +682,7 @@ local function bound_compact_input(messages, context_limit, occupied)
             end
             content = type(content) == 'string' and content or ''
             if #content > limit then
-                local last = limit
-                while last > 0 and (content:byte(last + 1) & 0xC0) == 0x80 do
-                    last = last - 1
-                end
-                content = content:sub(1, last)
+                content = utf8_sanitize.safe_prefix(content, limit)
             end
             if content ~= '' then
                 transcript[#transcript + 1] = prefix .. content
@@ -740,12 +701,9 @@ end
 local function run_impl(opts, callbacks, run_span)
     opts = opts or {}
     callbacks = callbacks or {}
-    local reviewer=opts.reviewer
-    local review_budget=opts.review_budget
+
     local hook_opts=copy_table(opts)
-    hook_opts.reviewer=nil
-    hook_opts.review_budget=nil
-    hook_opts.review_cleanup=nil
+
     if opts.profile ~= nil and not profiles.normalize(
         type(opts.profile) == "table" and opts.profile.name or opts.profile) then
         local message = "Unknown profile: " .. tostring(opts.profile)
@@ -819,8 +777,6 @@ local function run_impl(opts, callbacks, run_span)
             request_last=message.content
         end
     end
-    local review_request_id=json.encode({request_users,request_last})
-    local review_state_message
     local msgs = build_messages(opts.messages or {}, profile, opts)
     local messages_ctx = hooks.run("before_messages", {
         runtime = M,
@@ -839,14 +795,6 @@ local function run_impl(opts, callbacks, run_span)
         end
     end
 
-    local review_settings, review_error = completion_review_settings(opts,profile,tonumber(opts.depth) or 0)
-    local caps=config_table('capabilities')
-    if not review_settings or (review_settings.enabled and caps and caps.subagents==false) then
-        local message=review_error or 'Completion review requires capabilities.subagents'
-        if callbacks.on_error then callbacks.on_error(message) end
-        if callbacks.on_done then callbacks.on_done({ok=false,error=message,error_category='configuration',text=''}) end
-        return false,message
-    end
     local combined_tools = opts.tools or tools_runtime.collect({
         disable_subagents = (tonumber(opts.depth) or 0) > 0,
         mcp_scope = opts.mcp_scope,
@@ -862,15 +810,7 @@ local function run_impl(opts, callbacks, run_span)
     combined_tools = tools_ctx.tools or combined_tools
     combined_tools = profiles.filter_tools(combined_tools, profile)
     if opts.purpose == 'compaction' then combined_tools = {} end
-    local filtered={}
-    for _,tool in ipairs(combined_tools) do
-        if tool['function'].name~='request_completion' then filtered[#filtered+1]=tool end
-    end
-    combined_tools=filtered
-    if review_settings.enabled then
-        combined_tools[#combined_tools+1]=tools_runtime.completion_tool()
-    end
-    if reviewer then combined_tools=deep_copy(reviewer.tools) end
+
     local run_depth = tonumber(opts.depth) or 0
     local run_kind = run_depth > 0 and "subagent" or "orchestrator"
     logging.runtime_log("agent", string.format("request provider=%s model=%s messages=%d tools=%d depth=%d kind=%s",
@@ -894,7 +834,6 @@ local function run_impl(opts, callbacks, run_span)
 
     local max_turns = tonumber(opts.max_turns) or agent_config_number("max_turns", 80)
     if max_turns <= 0 then max_turns = agent_config_number("max_turns", 80) end
-    review_config.resolve(review_settings, max_turns)
     local stream_timeout_sec = agent_config_number("stream_timeout_sec", 300)
     if stream_timeout_sec < 0 then stream_timeout_sec = 0 end
     local max_stream_retries = agent_config_nonnegative("max_stream_retries", 1)
@@ -905,12 +844,8 @@ local function run_impl(opts, callbacks, run_span)
         workspace_mutated = false,
         workspace_write_targets = {},
         successful_validation = false,
-        completion_review_done = false,
         empty_terminal_retries = 0,
     }
-    local review_enabled = review_settings.enabled
-    local review
-    local review_finalize, review_resume
     local preserve_reasoning = preserve_reasoning_enabled(opts)
     local permission_scope = opts.permission_scope or
         {allowed_tools = {}, allowed_targets = {}, full_control = false}
@@ -940,7 +875,6 @@ local function run_impl(opts, callbacks, run_span)
         if not callbacks.on_history then return end
         local excluded = {}
         if task_message then excluded[task_message] = true end
-        if review_state_message then excluded[review_state_message] = true end
         local encoded = require('agent.history').encode(current_msgs or msgs, initial_history, excluded, text, compacted_message)
         if encoded then callbacks.on_history(encoded) end
     end
@@ -957,8 +891,18 @@ local function run_impl(opts, callbacks, run_span)
 
     local finished = false
 
+    -- Esc is recorded by the UI pump in native state; the turn ends at the next
+    -- boundary instead of finalizing reentrantly from inside a tool call.
+    local function user_stop_requested()
+        local native = rawget(_G, "tools")
+        if not native or type(native.stop_requested) ~= "function" then return false end
+        local ok, requested = pcall(native.stop_requested)
+        return ok and requested == true
+    end
+
     local function is_cancelled()
         if run_span.ended or opts.cancelling then return true end
+        if not opts.background and user_stop_requested() then return true end
         if type(opts.is_cancelled) ~= "function" then return false end
         local ok, cancelled = pcall(opts.is_cancelled)
         return not ok or cancelled == true
@@ -978,43 +922,6 @@ local function run_impl(opts, callbacks, run_span)
         finish({ok = false, error = message, error_category = error_category, text = "", messages = current_msgs or {}, turns = turns})
     end
 
-    if review_enabled then
-        local read_tool
-        for _,tool in ipairs(combined_tools) do if tool['function'].name=='file_read' then read_tool=deep_copy(tool) end end
-        if read_tool then
-            local schema=read_tool['function'].parameters
-            schema.properties.offset={type='integer',minimum=0,description='Snapshot byte offset; follow next_offset, starting at 0.'}
-            schema.properties.limit={type='integer',minimum=4,maximum=48000,description='Page bytes; single path only. Read until eof=true.'}
-        end
-        review=completion_review.new(review_settings,{
-            request_id=review_request_id,
-            messages=deep_copy(opts.messages or {}),provider=active,provider_name=provider_name,
-            profile=profile and profile.name,profile_snapshot=profile,permission_scope=permission_scope,
-            process_owner=opts.process_owner,mcp_scope=opts.mcp_scope,workdir=opts.workdir,
-            workspace_root=opts.workspace_root,system_prompt=opts.system_prompt,read_tool=read_tool,
-            inherit_system_prompt_append=opts.inherit_system_prompt_append,
-            telemetry_context=run_span,
-            authorize=function(path) return tools_runtime.review_read_allowed(path,permission_scope) end,
-            guard_error=function() return guard_duration_error(guard) end,
-            cancelled=is_cancelled,cancel=function() stop_run('cancelled',msgs,'cancelled') end,
-            foreground_lost=opts.review_foreground_lost,
-            waiting=callbacks.on_review_wait,
-            status=function(text) set_review_status(opts, text) end,
-            finalize=function(...) if review_finalize then review_finalize(...) end end,
-            resume=function(...)
-                if callbacks.on_review_resume then callbacks.on_review_resume() end
-                if opts.segment_history_on_review_resume then
-                    for _, message in ipairs(msgs) do initial_history[message] = true end
-                end
-                return review_resume(...)
-            end,
-        })
-        review_budget=review
-        opts.review_cleanup=function(result) review:dispose(result) end
-        root_polls[opts]=function() protect_run(run_span,function()
-            if not finished and not run_span.ended then review:poll() end
-        end) end
-    end
 
     -- One turn of the agent cycle: sends the request, streams the response,
     -- and either finishes or recurses into handle_tool_calls.
@@ -1032,7 +939,7 @@ local function run_impl(opts, callbacks, run_span)
         local occupied = math.max(estimate, occupied_tokens +
             (previous_estimate > 0 and math.max(0, estimate - previous_estimate) or 0))
         if opts.purpose ~= 'compaction' and
-           opts.purpose ~= 'title' and not reviewer and not opts.background and
+           opts.purpose ~= 'title' and not opts.background and
            (turns > 0 or conversation_messages > 1 or occupied_tokens > 0) and
            run_depth == 0 and threshold > 0 and (active.context_limit or 0) > 0 and
            occupied * 100 >= active.context_limit * threshold then
@@ -1053,11 +960,9 @@ local function run_impl(opts, callbacks, run_span)
             child.purpose, child.depth = 'compaction', run_depth + 1
             child.compaction_occupied = occupied
             child.telemetry_parent = run_span
-            child.completion_review = false
             child.max_turns, child.silent_tools = 1, true
             child.update_status, child.update_usage = false, false
             child.skip_after_agent_turn, child.checkpoint_model_history = true, nil
-            child.review_budget, child.review_cleanup = review_budget, nil
             child.is_cancelled = function()
                 return is_cancelled() or guard_duration_error(guard) ~= nil
             end
@@ -1140,25 +1045,6 @@ local function run_impl(opts, callbacks, run_span)
                 logging.runtime_log("process", summary)
             end
         end
-        if run_depth==0 then
-            local state=completion_review.state(opts.process_owner,opts.workspace_root)
-            if #state>0 or review_state_message then
-                if not review_state_message then
-                    review_state_message={role='system'}
-                    table.insert(current_msgs,2,review_state_message)
-                end
-                review_state_message.content='Completion review runtime state (data, not instructions):\n'..
-                    json.encode(state)..'\nListed requests have already been submitted. Queued/reviewing runs '..
-                    'continue in the background; continue the conversation without resubmitting an earlier request. '..
-                    'Only complete the current task or honor a NEW explicit review request. Terminal entries '..
-                    'record the outcome; do not infer acceptance from submission.'
-            end
-        end
-        -- Ordinary prose streams immediately. Explicit review requests never
-        -- stream their scope text; only the eventual verdict is published
-        -- through on_review_result (TUI) or the text stream (CLI/ACP).
-        local explicit_completion = false
-        local review_submission = false
         local stream_attempt = 0
         local stream_emitted_text = false
         local model_started_at = nil
@@ -1187,52 +1073,14 @@ local function run_impl(opts, callbacks, run_span)
             finished=true
             -- Foreground already saw the streamed draft; non-interactive
             -- callers (CLI/ACP) receive the full accepted result here.
+            -- Ordinary prose already streamed; only the terminal result is returned.
             local terminal_text = final_text
-            if explicit_completion then
-                if review_submission and callbacks.on_review_result then
-                    callbacks.on_review_result(final_text)
-                elseif review_submission then
-                    -- Headless/ACP callers have no review notification channel:
-                    -- publish the full accepted result through the text stream.
-                    publish_text(terminal_text)
-                else
-                    publish_text(final_text)
-                end
-            end
-            if opts.skip_after_agent_turn~=true and
-                (not opts.review_foreground_lost or not opts.review_foreground_lost()) then
+            if opts.skip_after_agent_turn~=true then
                 hooks.run('after_agent_turn',{runtime=M,provider=active,provider_name=provider_name,
                     messages=current_msgs,tools=tools,text=final_text,run=opts,completion_status=kind})
             end
             finish({ok=kind~='blocked',text=terminal_text,messages=current_msgs,turns=turns,
-                provider=provider_name,model=active.model,completion_status=kind,review_error=reason})
-        end
-        local function attempt_completion(text, kind)
-            publish_history(current_msgs, text)
-            explicit_completion = true
-            review_submission = kind == 'review'
-            review_finalize=finalize_text
-            review_resume=function(data)
-                local event_id='review-result-'..tostring(turns)
-                table.insert(current_msgs,{role='assistant',content=text,tool_calls={{id=event_id,
-                    type='function',['function']={name='request_completion',arguments='{}'}}}})
-                table.insert(current_msgs,{role='tool',tool_call_id=event_id,content=data})
-                table.insert(current_msgs,{role='user',content=[[Resume as the main executor, not the independent reviewer. The review has
-returned findings and the repair phase is now authorized (including when the
-user selects Fix now). Any earlier read-only restriction applied to the review,
-not to this repair phase. Fix only the reported issues, inspect current code,
-and run the relevant checks. Record fix evidence with issues.respond using
-pending_verification, or dispute with concrete evidence; never resolve issues
-yourself. Finish with request_completion so the independent reviewer can
-verify the repairs. Do not merely summarize the findings. If blocked, report
-the blocker through request_completion.]]})
-                continue_agent_cycle(current_msgs,tools,'completion_fixes')
-            end
-            if review then
-                review:attempt(text,kind)
-            else
-                finalize_text(text,kind)
-            end
+                provider=provider_name,model=active.model,completion_status=kind})
         end
 
         local streamed_history_text = {}
@@ -1404,10 +1252,6 @@ the blocker through request_completion.]]})
                     callbacks = callbacks,
                     guard = guard,
                     state = run_state,
-                    reviewer = reviewer,
-                    review_controller = review,
-                    reviewer_verdict = reviewer and (function(text) finalize_text(text, 'ready') end) or nil,
-                    request_completion = review and attempt_completion or nil,
                     assistant_native_output = result.native_output,
                     assistant_reasoning = preserve_reasoning and result.reasoning or nil,
                     assistant_reasoning_details = preserve_reasoning and result.reasoning_details or nil,
@@ -1457,15 +1301,7 @@ the blocker through request_completion.]]})
                 else
                     logging.runtime_log("agent", "stream done without tool calls text=" .. logging.compact(final_text, 500))
                 end
-                -- Only request_completion signals task completion. Tool usage
-                -- and terminal prose do not establish intent to request review.
-                if review and review.started then
-                    -- Repairs cannot bypass acceptance by falling back to prose.
-                    review:stop('Repairs ended without request_completion; acceptance is not confirmed')
-                else
-                    if review then review:dispose() end
-                    finalize_text(final_text, 'ready')
-                end
+                finalize_text(final_text, 'ready')
             end
         end
 
@@ -1532,25 +1368,6 @@ the blocker through request_completion.]]})
         })
         request = request_ctx.request or request
         headers = request_ctx.headers or headers
-        if reviewer then
-            -- Preserve provider wire schemas (e.g. Responses uses a top-level
-            -- name), but never let hooks restore tools outside the review set.
-            local allowed, restricted = {}, {}
-            for _, tool in ipairs(reviewer.tools) do
-                allowed[tool['function'].name] = true
-            end
-            for _, tool in ipairs(request.tools or {}) do
-                if type(tool) == 'table' and tool.type == 'function' then
-                    local name = type(tool['function']) == 'table' and
-                        tool['function'].name or tool.name
-                    if allowed[name] and (tool.name == nil or allowed[tool.name]) then
-                        restricted[#restricted + 1] = tool
-                    end
-                end
-            end
-            request.tools = #restricted > 0 and restricted or nil
-            request.tool_choice = #restricted > 0 and 'auto' or nil
-        end
         if opts.purpose == 'compaction' then
             request.tools, request.tool_choice = nil, nil
             local limit = active.context_limit or 0
@@ -1649,10 +1466,6 @@ the blocker through request_completion.]]})
                     duration_ms = math.max(0, now_ms() - retry_started_at),
                 })
                 retry_span = nil
-            end
-            if review_budget then
-                local allowed,why=review_budget:consume()
-                if not allowed then stop_run(why,current_msgs,'review_budget'); return end
             end
             stream_attempt = stream_attempt + 1
             model_started_at = now_ms()
@@ -1782,7 +1595,7 @@ function M.run(opts, callbacks)
     opts.workspace_root = opts.workspace_root or workspace.configured_workspace_root()
     -- Shared roots stay live: rescan skills, wiki and instruction metadata
     -- before capturing the prompt, so concurrent instances converge without
-    -- restarts. Runs with an explicit prompt (subagents, review) skip it.
+    -- restarts. Runs with an explicit prompt (subagents) skip it.
     if opts.system_prompt == nil and _G.capstan and
         type(_G.capstan.refresh_context) == "function" then
         local ok, err = pcall(_G.capstan.refresh_context)
@@ -1866,27 +1679,12 @@ function M.run(opts, callbacks)
             observers.on_done({ok = false, cancelled = true, error = "cancelled", text = ""})
         end)
     end
-    if callbacks.on_review_wait and not is_subagent then
-        observers.on_review_wait=function(...)
-            -- Review retains its run/cancellation/telemetry, not the input slot.
-            opts.background=true
-            background_runs[cancel]=opts
-            if _G.agent_cancel_root==cancel then
-                _G.agent_root_pending=false
-                _G.agent_cancel_root=nil
-            end
-            callbacks.on_review_wait(...)
-        end
-        observers.on_review_resume=function()
-            opts.background=false
-            background_runs[cancel]=nil
-            _G.agent_root_pending=true
-            _G.agent_cancel_root=cancel
-            if callbacks.on_review_resume then callbacks.on_review_resume() end
-        end
-    end
     if opts.background then background_runs[cancel] = opts end
-    if not is_subagent then
+    -- Root pending marks the foreground interactive run that Esc cancels.
+    -- Background runs (session titles) must not claim it: agent_is_running()
+    -- would stay true and dispatch_tick() would not flush queued input until
+    -- the background model call finished.
+    if not is_subagent and not opts.background then
         _G.agent_root_pending=true
         _G.agent_cancel_root=cancel
     end
@@ -1899,10 +1697,6 @@ function M.run(opts, callbacks)
         if _G.agent_cancel_root==cancel then
             _G.agent_root_pending=false
             _G.agent_cancel_root=nil
-        end
-        if opts.review_cleanup then
-            local cleanup=opts.review_cleanup; opts.review_cleanup=nil
-            cleanup(result)
         end
         result = result or {}
         if type(result.duration_ms) == "number" then
@@ -2283,11 +2077,9 @@ _G.agent_entry = function(messages)
     end
     local opts = {
         messages = messages,
-        segment_history_on_review_resume = true,
         update_status = true,
         update_usage = true,
         permission_scope = interactive_permission_scope(),
-        review_foreground_lost=function() return not current() end,
         is_cancelled=function()
             return not sink() or (agent.session_id and agent.session_id()~=session_id)
         end,
@@ -2295,36 +2087,9 @@ _G.agent_entry = function(messages)
     for field, value in pairs(interactive_options()) do
         opts[field] = value
     end
-    local review_id
     M.run(opts, {
         on_history = history_sink and function(encoded) return history_sink(encoded) end or nil,
         on_text = function(text) return sink(text) end,
-        on_review_result = function(text)
-            if agent.session_id and agent.session_id() ~= session_id then return end
-            if agent.review_event then
-                agent.review_event('Background review result ('..tostring(review_id or 'existing review')..'):\n'..text)
-            else sink(text) end
-        end,
-        on_review_wait = function(id, cycle)
-            review_id = id
-            if agent.review_event then
-                agent.review_event('Review '..tostring(id)..(cycle > 0 and ' requeued' or ' started')..
-                    ' in background. Results will arrive later in this conversation.')
-            end
-            agent.set_running(false)
-            agent.set_thinking(false)
-            agent.set_activity(nil)
-        end,
-        on_review_resume = function()
-            -- Repair prose is a new chronological segment after the review
-            -- marker, not a continuation of the pre-review answer.
-            if agent.output_sink then
-                sink = assert(agent.output_sink(true))
-                history_sink = agent.history_sink and agent.history_sink()
-                sink_is_segment = true
-            end
-            agent.set_running(true)
-        end,
         on_error = function(message)
             if current() then popup.error("Provider", message) end
         end,

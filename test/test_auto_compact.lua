@@ -112,7 +112,7 @@ reply(1,'restored session summary');reply(2,'continued restored session')
 assert(done==1 and result.ok)
 displayed.provider,displayed.model='fixture','local'
 
--- Hooks cannot give the summarizer model tools or start completion review.
+-- Hooks cannot give the summarizer model tools.
 local hook_run = package.loaded['agent.hooks'].run
 package.loaded['agent.hooks'].run = function(name, ctx)
     if ctx.run and ctx.run.purpose == 'compaction' then

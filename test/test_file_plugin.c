@@ -163,6 +163,140 @@ static void call_handler_tool_with_outside_permission(lua_State *L,
   munit_assert_int(rc, ==, LUA_OK);
 }
 
+static void call_handler_tool_paged(lua_State *L, const char *path,
+                                    lua_Integer offset, lua_Integer limit) {
+  lua_getfield(L, -1, "handler");
+
+  lua_newtable(L);
+  lua_newtable(L);
+  lua_setfield(L, -2, "args");
+  lua_newtable(L);
+  lua_pushstring(L, path);
+  lua_setfield(L, -2, "path");
+  if (offset != 0) {
+    lua_pushinteger(L, offset);
+    lua_setfield(L, -2, "offset");
+  }
+  if (limit != 0) {
+    lua_pushinteger(L, limit);
+    lua_setfield(L, -2, "limit");
+  }
+  lua_setfield(L, -2, "tool_args");
+  lua_pushcfunction(L, l_ctx_replace);
+  lua_setfield(L, -2, "replace");
+
+  int rc = lua_pcall(L, 1, 2, 0);
+  munit_assert_int(rc, ==, LUA_OK);
+}
+
+static MunitResult test_tool_read_pages_lines(const MunitParameter params[],
+                                              void *data) {
+  (void)params;
+  (void)data;
+
+  char workdir[4096];
+  snprintf(workdir, sizeof(workdir), "/tmp/capstan-file-page-%ld",
+           (long)getpid());
+  rmdir(workdir);
+  munit_assert_int(mkdir(workdir, 0700), ==, 0);
+
+  char path[4096];
+  snprintf(path, sizeof(path), "%s/lines.txt", workdir);
+  FILE *f = fopen(path, "w");
+  munit_assert_not_null(f);
+  fputs("one\ntwo\nthree\nfour\nfive\n", f);
+  fclose(f);
+
+  lua_State *L = new_state();
+  set_capstan_workdir(L, workdir);
+  load_file_plugin(L);
+  call_handler_tool_paged(L, "lines.txt", 2, 2);
+
+  const char *ui = lua_tostring(L, -2);
+  const char *llm = lua_tostring(L, -1);
+  munit_assert_not_null(ui);
+  munit_assert_not_null(llm);
+  munit_assert_not_null(strstr(ui, "(lines 2-3 of 5)"));
+  munit_assert_not_null(strstr(llm, "two\nthree"));
+  munit_assert_null(strstr(llm, "one"));
+  munit_assert_null(strstr(llm, "four"));
+  lua_close(L);
+
+  /* An offset past the end returns an empty page that names the real length. */
+  L = new_state();
+  set_capstan_workdir(L, workdir);
+  load_file_plugin(L);
+  call_handler_tool_paged(L, "lines.txt", 99, 5);
+  llm = lua_tostring(L, -1);
+  munit_assert_not_null(strstr(llm, "offset 99 is past 5 lines"));
+  lua_close(L);
+
+  /* Invalid paging arguments fail closed before the file is read. */
+  L = new_state();
+  set_capstan_workdir(L, workdir);
+  load_file_plugin(L);
+  call_handler_tool_paged(L, "lines.txt", -1, 0);
+  llm = lua_tostring(L, -1);
+  munit_assert_not_null(strstr(llm, "offset must be a positive integer"));
+  lua_close(L);
+
+  unlink(path);
+  rmdir(workdir);
+  return MUNIT_OK;
+}
+
+/* A whole-file read must page itself: bounded output, real length, next offset. */
+static MunitResult test_tool_read_self_pages_large_file(
+    const MunitParameter params[], void *data) {
+  (void)params;
+  (void)data;
+
+  char workdir[4096];
+  snprintf(workdir, sizeof(workdir), "/tmp/capstan-file-big-%ld", (long)getpid());
+  rmdir(workdir);
+  munit_assert_int(mkdir(workdir, 0700), ==, 0);
+
+  char path[4096];
+  snprintf(path, sizeof(path), "%s/big.txt", workdir);
+  FILE *f = fopen(path, "w");
+  munit_assert_not_null(f);
+  for (int i = 1; i <= 4000; i++)
+    fprintf(f, "line %d of the fixture\n", i);
+  fclose(f);
+
+  lua_State *L = new_state();
+  set_capstan_workdir(L, workdir);
+  load_file_plugin(L);
+  call_handler_tool(L, "big.txt");
+
+  const char *ui = lua_tostring(L, -2);
+  const char *llm = lua_tostring(L, -1);
+  munit_assert_not_null(ui);
+  munit_assert_not_null(llm);
+  munit_assert_not_null(strstr(ui, "(lines 1-2000 of 4000)"));
+  munit_assert_not_null(strstr(llm, "line 1 of the fixture"));
+  munit_assert_not_null(strstr(llm, "line 2000 of the fixture"));
+  munit_assert_null(strstr(llm, "line 2001 of the fixture"));
+  munit_assert_not_null(strstr(llm, "Continue with file_read offset=2001"));
+  munit_assert_true(strlen(llm) < 50 * 1024);
+  lua_close(L);
+
+  /* The advertised continuation must return the next page. */
+  L = new_state();
+  set_capstan_workdir(L, workdir);
+  load_file_plugin(L);
+  call_handler_tool_paged(L, "big.txt", 2001, 2000);
+  llm = lua_tostring(L, -1);
+  munit_assert_not_null(strstr(llm, "line 2001 of the fixture"));
+  munit_assert_not_null(strstr(llm, "line 4000 of the fixture"));
+  munit_assert_null(strstr(llm, "Continue with file_read offset="));
+  lua_close(L);
+
+  unlink(path);
+  rmdir(workdir);
+  return MUNIT_OK;
+}
+
 static MunitResult test_readme_fallback_reads_readme_md(
     const MunitParameter params[], void *data) {
   (void)params;
@@ -674,6 +808,11 @@ static MunitTest tests[] = {
     {"/tool_read_permission_does_not_allow_symlink_escape",
      test_tool_read_permission_does_not_allow_symlink_escape, NULL, NULL,
      MUNIT_TEST_OPTION_NONE, NULL},
+    {"/tool_read_pages_lines", test_tool_read_pages_lines, NULL, NULL,
+     MUNIT_TEST_OPTION_NONE, NULL},
+    {"/tool_read_self_pages_large_file",
+     test_tool_read_self_pages_large_file, NULL, NULL, MUNIT_TEST_OPTION_NONE,
+     NULL},
     {NULL, NULL, NULL, NULL, MUNIT_TEST_OPTION_NONE, NULL}};
 
 MunitSuite file_plugin_suite = {"/file_plugin", tests, NULL, 1,

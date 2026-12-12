@@ -4,6 +4,40 @@
 #include <locale.h>
 #include <string.h>
 
+static MunitResult test_input_rows(const MunitParameter params[], void *data) {
+  (void)params; (void)data;
+  setlocale(LC_CTYPE, "");
+  const struct {
+    const char *text;
+    size_t cursor;
+    int width, row, col;
+    TuiInputRow rows[2];
+  } cases[] = {
+    {"", 0, 8, 0, 0, {{0, 0}, {0, 0}}},
+    {"first\nsecond", 6, 8, 1, 0, {{0, 5}, {6, 6}}},
+    {"first\nsecond", 8, 8, 1, 2, {{0, 5}, {6, 6}}},
+    {"a\n\nb", 2, 8, 1, 0, {{0, 1}, {2, 0}}},
+    {"a\n\n", 3, 8, 1, 0, {{2, 0}, {3, 0}}},
+    {"a\n\n", 1, 8, 0, 1, {{0, 1}, {2, 0}}},
+    {"ab\ncd", 3, 2, 1, 0, {{0, 2}, {3, 2}}},
+    {"a界b", 4, 3, 1, 0, {{0, 4}, {4, 1}}},
+    {"界éx", strlen("界é"), 4, 0, 3, {{0, strlen("界éx")}, {0, 0}}},
+  };
+  for (size_t i = 0; i < sizeof(cases) / sizeof(*cases); i++) {
+    TuiInputRow rows[2];
+    int row, col;
+    tui_layout_input(cases[i].text, cases[i].cursor, cases[i].width, rows, 2,
+                     &row, &col);
+    munit_assert_int(row, ==, cases[i].row);
+    munit_assert_int(col, ==, cases[i].col);
+    for (int j = 0; j < 2; j++) {
+      munit_assert_size(rows[j].start, ==, cases[i].rows[j].start);
+      munit_assert_size(rows[j].length, ==, cases[i].rows[j].length);
+    }
+  }
+  return MUNIT_OK;
+}
+
 static MunitResult test_input_hit_area(const MunitParameter params[],
                                        void *data) {
   (void)params;
@@ -167,6 +201,7 @@ static MunitResult test_background_activity(const MunitParameter p[], void *d) {
 }
 
 static MunitTest tests[] = {
+    {"/input_rows", test_input_rows, NULL, NULL, MUNIT_TEST_OPTION_NONE, NULL},
     {"/background_activity", test_background_activity, NULL, NULL, MUNIT_TEST_OPTION_NONE, NULL},
     {"/status_row", test_status_row, NULL, NULL, MUNIT_TEST_OPTION_NONE, NULL},
     {"/session_header", test_session_header, NULL, NULL, MUNIT_TEST_OPTION_NONE, NULL},

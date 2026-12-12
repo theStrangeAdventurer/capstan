@@ -150,8 +150,7 @@ operands fail closed. This remains a lexical check of visible paths, not a full
 shell interpreter or protection against arbitrary code and filesystem races.
 
 The handler reports a successful tool result only when the process exits zero
-without timing out. Completion-review validation therefore ignores failed test,
-lint, typecheck, build, and direct compile commands. Successful invocations are
+without timing out. Successful invocations are
 classified from command positions and known runner/build subcommands, so a
 search such as `rg test src` is not mistaken for validation merely because an
 argument contains `test`. Direct compiler commands such as `javac ... && java

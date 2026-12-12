@@ -36,20 +36,26 @@ Capstan process. Only install or generate plugins you are willing to run as
 local code. The self-improvement skill is disabled unless
 `capabilities.self_improvement = true` is set explicitly.
 
+## Content search (`grep`)
+
+Content search requires ripgrep. It enumerates filenames first using ripgrep's
+ignore rules, then searches only files that are individually readable. A grant
+for a directory does not grant access to its denied files or sensitive files
+that require approval. Narrow the path or glob if enumeration exceeds the
+capture limit.
+
 ## Dedicated analyzer prompts
 
 `capstan.agent.run` accepts `inherit_system_prompt_append = false` to omit
-`config.agent.system_prompt_append` for that run and its subagents, including
-completion-review runs. Omitted or
+`config.agent.system_prompt_append` for that run and its subagents. Omitted or
 true preserves existing behavior. This is a prompt-composition option, not a
 permission override or a sandbox; hooks still run normally.
 
 For a dedicated analyzer, also pass an explicit `system_prompt` and a minimal
 profile snapshot (with a registered name such as `implement`, a dedicated
 `prompt`, and `allowed_tools`). Otherwise the base system prompt and active
-profile instructions are still inherited. Set `completion_review = false` for
-runs that must not start review. Workspace boundaries and tool permissions are
-unchanged; no global configuration is mutated.
+profile instructions are still inherited. Workspace boundaries and tool
+permissions are unchanged; no global configuration is mutated.
 
 Offline regression coverage: `test/test_background_runtime.lua` exercises real
 runtime message assembly with a mocked transport, including default inheritance,
@@ -136,21 +142,3 @@ constraints, no need to teach the agent.
 The embedded smoke test verifies built-in plugin availability. Runtime reload is
 covered by the application build path; future C integration tests should cover
 watcher edge cases if the plugin loader is split away from Lua/TUI dependencies.
-
-## Review issues adapter
-
-Built-in `/issues` displays the separate [issue registry](issues.md) without
-history or a model request. Its `issues` model tool permits read/respond only;
-manual `/issues accept <id> <reason>` is deliberately not a model operation.
-The adapter does not start completion review or use `after_agent_turn` to launch
-nested runs.
-
-## Completion gate adapter
-
-The built-in completion-review plugin declares `request_completion`; runtime
-advertises it only for enabled root runs and owns dispatch, suspension and
-finalization. It is not an `after_agent_turn` nested-run hook. A sole valid call
-accepts `status = ready | review | question | blocked` and nonblank `text`; only
-`review` starts review, while `ready` and ordinary terminal text finish the turn
-without review. See [completion review](completion-review.md)
-for strict snapshot tools, configuration and fail-closed behavior.

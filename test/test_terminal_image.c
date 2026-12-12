@@ -284,7 +284,7 @@ static MunitResult test_animated_playback_frame(const MunitParameter params[],
                                                 void *data) {
   (void)params;
   (void)data;
-  if (access("/usr/bin/env", X_OK) != 0) return MUNIT_SKIP;
+  if (system("command -v ffmpeg >/dev/null 2>&1") != 0) return MUNIT_SKIP;
   char name[128];
   snprintf(name, sizeof(name), "build/test-play-%d.gif", (int)getpid());
   char command[256];
@@ -307,6 +307,7 @@ static MunitResult test_animated_playback_frame(const MunitParameter params[],
    * next one is where playback takes over. */
   terminal_image_draw(stream, &item, 1);
   drain(stream, buffer, sizeof(buffer));
+  munit_assert_not_null(strstr(buffer, "\033_Ga=T,f=100,c=8,r=2,"));
   terminal_image_draw(stream, &item, 1);
   drain(stream, buffer, sizeof(buffer));
   /* Once the playback step is due, the next frame is transmitted in place. */

@@ -11,11 +11,6 @@ local telemetry = require("agent.telemetry")
 
 local M = {}
 
-function M.completion_tool()
-    local spec=require('plugins.completion_review').tool
-    return {type='function',['function']={name=spec.name,description=spec.description,parameters=spec.parameters}}
-end
-
 local function config_table(name)
     if _G.capstan and type(_G.capstan.runtime_options) == "table" and
        _G.capstan.runtime_options.isolated then return nil end
@@ -98,7 +93,7 @@ function M.collect(opts)
         for _, p in pairs(_G.plugins) do
             if workspace.wiki_enabled() or tostring(p.id or "") ~= "wiki" then
                 for _, tool in ipairs(plugin_tool_specs(p)) do
-                    if tool.name~='request_completion' and not (opts.disable_subagents and (tool.name == "tasks" or tool.name == "issues")) then
+                    if not (opts.disable_subagents and tool.name == "tasks") then
                     table.insert(tools, {
                         type = "function",
                         ["function"] = {
@@ -320,9 +315,6 @@ end
 local function call_plugin_tool(tool_name, args, run_ctx, permission_ctx)
     if tool_name == "tasks" and (tonumber(run_ctx and run_ctx.depth) or 0) > 0 then
         return "Parent task plans are not accessible to subagents", false
-    end
-    if tool_name == "issues" and (tonumber(run_ctx and run_ctx.depth) or 0) > 0 then
-        return "Parent review issues are not accessible to subagents", false
     end
     if tool_name == "subagents" then
         return require("agent.subagents").run(args, run_ctx)
@@ -786,16 +778,6 @@ local function scope_allows_target(scope, permission_tool, target)
     return false
 end
 
--- Snapshot construction never asks for additional access. Native read repeats
--- the persistent permission check; run scope cannot override an explicit deny.
-function M.review_read_allowed(path, scope)
-    if workspace.is_sensitive_path(path) then return false end
-    if not path_is_within_workspace(path) then return false end
-    local permission=permit.check('file_read',path)
-    return permission ~= 'deny' and (permission == 'allow' or
-        scope_allows_target(scope, 'file_read', path))
-end
-
 local function apply_prompt_decision(decision, scope, permission_tool, target)
     if decision == "allow_session" or decision == "always" then
         if scope and permission_tool then
@@ -922,41 +904,9 @@ end
 -- arguments, checks permissions, executes handlers, appends results, then
 -- recurses via continue_fn.
 function M.handle_tool_calls(current_msgs, combined_tools, tool_calls, assistant_text, continue_fn, run_ctx)
-    local reviewer=run_ctx and run_ctx.reviewer
-    local controller=run_ctx and run_ctx.review_controller
+    -- Hooks receive the run context; review-only fields no longer exist.
     local hook_run={}
-    for key,value in pairs(run_ctx or {}) do
-        if key~='reviewer' and key~='review_controller' and key~='request_completion' then hook_run[key]=value end
-    end
-    local completion_error
-    for _, call in ipairs(tool_calls) do
-        if call.name == 'request_completion' then
-            if not (run_ctx and run_ctx.request_completion and tool_available(combined_tools, call.name)) then
-                completion_error = 'request_completion is unavailable in this turn. Reply directly in text.'
-            elseif #tool_calls ~= 1 then
-                completion_error = 'Call request_completion by itself after all other tools have finished.'
-            else
-                local args, err = decode_tool_arguments(call.arguments, run_ctx)
-                if err then
-                    completion_error = err .. '.'
-                elseif not ({ready=true, review=true, question=true, blocked=true})[args.status] then
-                    completion_error = 'status must be one of ready, review, question, blocked.'
-                elseif type(args.text) ~= 'string' or not args.text:find('%S') or
-                       #args.text > 128*1024 or args.text:find('%z') then
-                    completion_error = 'text must be a nonblank string, at most 128 KiB, without NUL.'
-                else
-                    for key in pairs(args) do
-                        if key ~= 'status' and key ~= 'text' then
-                            completion_error = 'Only status and text are accepted as arguments.'
-                            break
-                        end
-                    end
-                    if not completion_error then return run_ctx.request_completion(args.text, args.status) end
-                end
-            end
-            break
-        end
-    end
+    for key,value in pairs(run_ctx or {}) do hook_run[key]=value end
     logging.runtime_log("tools", string.format(
         "received %d tool call(s) assistant_text_bytes=%d",
         #tool_calls,
@@ -1087,17 +1037,7 @@ function M.handle_tool_calls(current_msgs, combined_tools, tool_calls, assistant
         end
 
         local body_ok, body_error = xpcall(function()
-        if tc.name == 'request_completion' then
-            if not start_tool_event(tc.name) then return end
-            error_category = 'invalid_arguments'
-            result_content = 'Completion rejected. ' .. completion_error
-            if run_ctx and run_ctx.request_completion and tool_available(combined_tools, tc.name) then
-                result_content = result_content ..
-                    ' Retry as a single request_completion call with {"status":"ready","text":"Your final answer"} ' ..
-                    'when the task is done. Use review only for an explicitly requested review.'
-            end
-            append_status('\n\n⚙ request_completion: ' .. result_content .. '\n\n')
-        elseif not tool_available(combined_tools, tc.name) then
+        if not tool_available(combined_tools, tc.name) then
             if not start_tool_event(tc.name) then return end
             error_category = "tool_unavailable"
             result_content = "Tool " .. tostring(tc.name) .. " is not available in the active profile"
@@ -1137,52 +1077,7 @@ function M.handle_tool_calls(current_msgs, combined_tools, tool_calls, assistant
                 end
                 if not start_tool_event(tool_name, args) then return end
 
-                if reviewer then
-                    -- Enforce AFTER hooks/routing. Never invoke a plugin, MCP, shell,
-                    -- permission prompt or live file adapter inside a reviewer.
-                    if tool_name=='submit_review' and tool_available(combined_tools,'submit_review') then
-                        local complete,detail
-                        if reviewer.snapshot and type(reviewer.snapshot.access_complete)=='function' then
-                            complete,detail=reviewer.snapshot:access_complete()
-                        else
-                            complete=true
-                        end
-                        if not complete then
-                            -- Fail recoverably: the reviewer can read the unread
-                            -- pages and retry instead of the whole review dying
-                            -- only after the subagent has already ended.
-                            event_ok=false
-                            error_category='invalid_arguments'
-                            result_content='Snapshot read incomplete: '..(detail or 'unread pages remain')..
-                                '. Read every unread page with file_read (follow next_offset to EOF), then call submit_review again.'
-                        else
-                            reviewer.submitted=args
-                            reviewer.submitted_raw=json.encode(args)
-                            event_ok=true
-                            result_content='Review received.'
-                            -- Terminate the reviewer run immediately with the
-                            -- structured verdict as terminal text. Otherwise the
-                            -- subagent loop continues and the model can call
-                            -- submit_review again, leaving the final child.text
-                            -- as prose that verdict.parse rejects.
-                            if run_ctx.reviewer_verdict then
-                                run_ctx.reviewer_verdict(reviewer.submitted_raw)
-                            end
-                        end
-                    elseif tool_name~='file_read' or not tool_available(combined_tools,tool_name) then
-                        error_category='permission'; result_content='Reviewer tools are read-only snapshot adapters'
-                    else
-                        local text,err,category=reviewer.snapshot:read(args)
-                        event_ok=text~=nil
-                        local recoverable=category=='size' or category=='invalid_arguments'
-                        result_content=text or ((recoverable and 'Snapshot read retry required: ' or
-                            'Snapshot access denied: ')..tostring(err))
-                        if not event_ok then error_category=recoverable and category or 'permission' end
-                    end
-                elseif require('agent.review_snapshot').blocked(workspace.configured_workspace_root()) and
-                    not ({file_read=true,logs=true,processes=true,vcs=true,issues=true,tasks=true})[tool_name] then
-                    error_category='permission'; result_content='Completion review write barrier: managed operation deferred'
-                elseif not tool_available(combined_tools, tool_name) then
+                if not tool_available(combined_tools, tool_name) then
                     error_category = "tool_unavailable"
                     result_content = "Tool " .. tostring(tool_name) .. " is not available in the active profile"
                     logging.runtime_log("tool", string.format("unavailable name=%s", tostring(tool_name)))
@@ -1300,18 +1195,11 @@ function M.handle_tool_calls(current_msgs, combined_tools, tool_calls, assistant
                             ::next_target::
                         end
                         if authorized then
-                            if controller and controller.before_tool then
-                                local proceed,why=controller:before_tool()
-                                if not proceed then result_content=why; stop_after_event=true; return end
-                            end
                             local tool_ok, error_summary
                             result_content, tool_ok, error_summary = execute_tool(tool_name, args, run_ctx,
                                         tool_permission_context(permission_tool, target, tool_name, args),
                                         display_command)
                             event_ok = tool_ok == true
-                            if controller and controller.after_tool then
-                                controller:after_tool(permission_tool=='file_write' or permission_tool=='shell' or permission_tool=='mcp')
-                            end
                             if not event_ok then error_category = "tool" end
                             mark_workspace_mutation(run_ctx, permission_tool, target, tool_ok)
                             mark_validation(run_ctx, tool_name, args, tool_ok)
@@ -1342,22 +1230,11 @@ function M.handle_tool_calls(current_msgs, combined_tools, tool_calls, assistant
         end)
 
         if observer_aborted then return end
-        if reviewer and reviewer.submitted_raw then
-            event_ok = true
-            if not finish_tool_event() then return end
-            if run_ctx and type(run_ctx.reviewer_verdict) == 'function' then
-                run_ctx.reviewer_verdict(reviewer.submitted_raw)
-            end
-            return
-        end
         if not body_ok then
             event_ok = false
             error_category = "exception"
             result_content = "Tool " .. tostring(event_tool_call.name) ..
                 " failed: " .. tostring(body_error)
-        end
-        if reviewer and not event_ok and error_category~='invalid_arguments' and error_category~='size' then
-            reviewer.access_error=reviewer.access_error or result_content
         end
         if not finish_tool_event() then return end
         if not body_ok then error(body_error, 0) end
@@ -1373,18 +1250,7 @@ function M.handle_tool_calls(current_msgs, combined_tools, tool_calls, assistant
         if result_content then
             local result_text = tool_result_text(result_content)
             local bounded, truncated, invalid_bytes
-            if reviewer and event_ok then
-                -- Snapshot reads already enforce their byte budget. A second
-                -- line/byte cut would invalidate the snapshot's coverage ledger.
-                bounded,invalid_bytes=require('agent.utf8').sanitize(result_text)
-                truncated=false
-                if invalid_bytes>0 then
-                    reviewer.access_error=reviewer.access_error or
-                        'Snapshot evidence incomplete: invalid UTF-8 bytes replaced'
-                end
-            else
-                bounded,truncated,invalid_bytes=tool_output.bound(result_text)
-            end
+            bounded,truncated,invalid_bytes=tool_output.bound(result_text)
             if invalid_bytes > 0 then
                 logging.runtime_log("tool", string.format(
                     "replaced_invalid_utf8_bytes=%d name=%s",

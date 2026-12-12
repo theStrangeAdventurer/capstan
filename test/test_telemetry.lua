@@ -299,7 +299,7 @@ end
 
 function tests.purpose_allowlist_and_strict_status_booleans()
     for _, purpose in ipairs({"agent", "subagent", "compaction", "title",
-        "completion_review", "empty_response_retry"}) do
+        "empty_response_retry"}) do
         eq(telemetry.purpose(purpose), purpose)
     end
     eq(telemetry.purpose(nil), "agent")

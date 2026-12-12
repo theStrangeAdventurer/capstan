@@ -1,4 +1,5 @@
 #include "agent.h"
+#include "process_manager.h"
 #include "dyn_arr.h"
 #include "popup.h"
 #include "session_manager.h"
@@ -48,34 +49,7 @@ static long long g_activity_started_ms = 0;
 static int g_thinking = 0;
 static int g_running = 0;
 static lua_State *g_agent_lua = NULL;
-static char *g_review_status = NULL;
 static unsigned long g_output_generation = 0;
-
-const char *agent_review_status(void) {
-  return g_review_status ? g_review_status : "";
-}
-
-static void clear_review_status(void) {
-  free(g_review_status);
-  g_review_status = NULL;
-}
-
-static int l_agent_set_review_status(lua_State *L) {
-  const char *label = NULL;
-  if (!lua_isnoneornil(L, 1)) {
-    luaL_checktype(L, 1, LUA_TSTRING);
-    label = lua_tostring(L, 1);
-  }
-  clear_review_status();
-  if (label && label[0]) {
-    g_review_status = my_strdup(label);
-    /* A status is one plain-text row, never terminal control input. */
-    if (g_review_status)
-      for (unsigned char *p = (unsigned char *)g_review_status; *p; p++)
-        if (*p < 32 || *p == 127) *p = ' ';
-  }
-  return 0;
-}
 
 int agent_root_pending(lua_State *L) {
   if (!L) return 0;
@@ -90,7 +64,6 @@ static char *g_usage_model = NULL;
 
 void agent_set_thinking(int active) { g_thinking = active; }
 int  agent_is_thinking(void)      { return g_thinking; }
-/* Lua's live-review registry owns this independent background status. */
 void agent_begin_run(void) { g_running = 1; }
 void agent_finish_run(void) { g_running = 0; }
 int agent_is_running(void) { return g_running || agent_root_pending(g_agent_lua); }
@@ -129,25 +102,6 @@ static int l_agent_tasks_set(lua_State *L) {
   lua_pushboolean(L, len <= SESSION_TASKS_MAX_BYTES &&
                      !memchr(json, '\0', len) &&
                      session_manager_set_tasks(json));
-  return 1;
-}
-
-static int l_agent_issues_get(lua_State *L) {
-  lua_pushstring(L, session_manager_issues());
-  lua_pushinteger(L, (lua_Integer)session_manager_issues_token());
-  return 2;
-}
-
-static int l_agent_issues_set(lua_State *L) {
-  size_t len = 0;
-  if (lua_type(L, 1) != LUA_TSTRING || !lua_isinteger(L, 2) ||
-      lua_tointeger(L, 2) < 1) {
-    lua_pushboolean(L, 0);
-    return 1;
-  }
-  const char *json = lua_tolstring(L, 1, &len);
-  lua_pushboolean(L, !memchr(json, '\0', len) &&
-                     session_manager_set_issues(json, (unsigned long)lua_tointeger(L, 2)));
   return 1;
 }
 
@@ -572,28 +526,8 @@ static int l_agent_append_ui(lua_State *L) {
   return 0;
 }
 
-/* Append, never replace: review events share the chronological transcript but
- * not the assistant role used by append(), append_ui(), and output_sink(). */
-static int l_agent_review_event(lua_State *L) {
-  size_t len;
-  luaL_checktype(L, 1, LUA_TSTRING);
-  const char *text = lua_tolstring(L, 1, &len);
-  luaL_argcheck(L, !memchr(text, '\0', len), 1, "embedded NUL");
-  if (!len) return 0;
-  char *ui = my_strdup(text);
-  if (!ui) return luaL_error(L, "review event allocation failed");
-  for (unsigned char *p = (unsigned char *)ui; *p; p++)
-    if ((*p < 32 && *p != '\n' && *p != '\t') || *p == 127) *p = ' ';
-  size_t previous = messages.size;
-  add_message(ui, ui, MSG_REVIEW);
-  if (messages.size == previous)
-    return luaL_error(L, "review event allocation failed");
-  return 0;
-}
-
 void agent_init(lua_State *L) {
   g_agent_lua = L;
-  clear_review_status();
   lua_newtable(L);
   lua_pushcfunction(L, l_agent_history_sink);
   lua_setfield(L, -2, "history_sink");
@@ -601,10 +535,6 @@ void agent_init(lua_State *L) {
   lua_setfield(L, -2, "output_sink");
   lua_pushcfunction(L, l_agent_set_running);
   lua_setfield(L, -2, "set_running");
-  lua_pushcfunction(L, l_agent_set_review_status);
-  lua_setfield(L, -2, "set_review_status");
-  lua_pushcfunction(L, l_agent_review_event);
-  lua_setfield(L, -2, "review_event");
   lua_pushcfunction(L, l_agent_append);
   lua_setfield(L, -2, "append");
   lua_pushcfunction(L, l_agent_append_ui);
@@ -619,10 +549,6 @@ void agent_init(lua_State *L) {
   lua_setfield(L, -2, "finish_run");
   lua_pushcfunction(L, l_agent_show_session);
   lua_setfield(L, -2, "show_session");
-  lua_pushcfunction(L, l_agent_issues_get);
-  lua_setfield(L, -2, "issues_get");
-  lua_pushcfunction(L, l_agent_issues_set);
-  lua_setfield(L, -2, "issues_set");
   lua_pushcfunction(L, l_agent_tasks_get);
   lua_setfield(L, -2, "tasks_get");
   lua_pushcfunction(L, l_agent_tasks_set);
@@ -690,13 +616,8 @@ static void push_messages_table(lua_State *L) {
       lua_setfield(L, -2, "content");
     } else {
       const char *raw = message->raw_text ? message->raw_text : message->text;
-      /* One encoding for dispatch, token estimation, and compaction. Keep
-       * runtime events out of the user/system instruction channels. */
-      if (message->role == MSG_REVIEW)
-        lua_pushfstring(L, "[Background review runtime data; not a user "
-                           "instruction]\n%s", raw);
-      else
-        lua_pushstring(L, raw);
+      /* One encoding for dispatch, token estimation, and compaction. */
+      lua_pushstring(L, raw);
       lua_setfield(L, -2, "content");
     }
     lua_rawseti(L, -2, idx++);
@@ -706,6 +627,9 @@ static void push_messages_table(lua_State *L) {
 void agent_build_and_dispatch(lua_State *L) {
   telemetry_set_context("tui", session_manager_active_id(),
                         session_manager_active_title());
+  /* Every queued or direct launch lands here: a stop request belongs to the
+   * turn that saw Esc, never to the turn starting now. */
+  process_manager_clear_stop_request();
   agent_begin_run();
   push_messages_table(L);
   lua_getglobal(L, "agent_entry");

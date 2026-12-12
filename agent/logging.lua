@@ -4,13 +4,7 @@ local utf8_sanitize = require("agent.utf8")
 
 local function utf8_prefix(value, limit)
     if #value <= limit then return value end
-    local cut = math.max(0, limit)
-    while cut > 0 do
-        local next_byte = value:byte(cut + 1)
-        if not next_byte or next_byte < 0x80 or next_byte >= 0xC0 then break end
-        cut = cut - 1
-    end
-    return value:sub(1, cut)
+    return utf8_sanitize.safe_prefix(value, math.max(0, limit))
 end
 
 local levels = {

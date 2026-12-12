@@ -1,8 +1,12 @@
+#ifdef __APPLE__
+#define _DARWIN_C_SOURCE
+#endif
 #include "terminal_image.h"
 #include "clipboard.h"
 #include "utils.h"
 #include <ctype.h>
 #include <errno.h>
+#include <fcntl.h>
 #include <stdlib.h>
 #include <string.h>
 #include <strings.h>
@@ -149,7 +153,7 @@ struct AnimationPlayback {
 
 typedef struct {
   char *path;
-  char **frames; /* NULL-terminated array of frame PNG paths. */
+  char directory[64];
   int frame_count;
   int animated;
 } AnimationEntry;
@@ -159,13 +163,16 @@ static int g_anim_count;
 
 static void anim_entry_free(AnimationEntry *entry) {
   free(entry->path);
-  for (int i = 0; i < entry->frame_count; i++) {
-    unlink(entry->frames[i]);
-    free(entry->frames[i]);
+  if (*entry->directory) {
+    for (int i = 1; i <= ANIM_MAX_FRAMES; i++) {
+      char path[96];
+      snprintf(path, sizeof(path), "%s/%03d.png", entry->directory, i);
+      unlink(path);
+    }
+    rmdir(entry->directory);
   }
-  free(entry->frames);
+  entry->directory[0] = 0;
   entry->path = NULL;
-  entry->frames = NULL;
   entry->frame_count = 0;
   entry->animated = 0;
 }
@@ -197,67 +204,51 @@ static void anim_cache_free(void) {
  * pixel width; the animation path keeps the source frames. */
 static int decode_animation_frames(const char *source, int scale_width_px,
                                    AnimationEntry *entry) {
-  char dir_template[64];
-  snprintf(dir_template, sizeof(dir_template), "/tmp/capstan-anim-%ld",
-           (long)getpid());
-  if (mkdir(dir_template, 0700) != 0) {
-    /* A previous run may have left the directory behind; clean and retry. */
-    if (errno != EEXIST || rmdir(dir_template) != 0 ||
-        mkdir(dir_template, 0700) != 0)
-      return 0;
-  }
-  char pattern[96];
-  snprintf(pattern, sizeof(pattern), "%s/%%03d.png", dir_template);
-  char command[1792];
-  if (scale_width_px > 0)
-    snprintf(command, sizeof(command),
-             "exec ffmpeg -nostdin -v error -y -i \"%s\" -vf "
-             "\"fps=5,scale=%d:-2:flags=neighbor\" -frames:v %d \"%s\" "
-             "2>/dev/null",
-             source, scale_width_px, ANIM_MAX_FRAMES, pattern);
-  else
-    snprintf(command, sizeof(command),
-             "exec ffmpeg -nostdin -v error -y -i \"%s\" -frames:v %d \"%s\" "
-             "2>/dev/null",
-             source, ANIM_MAX_FRAMES, pattern);
-  pid_t pid = fork();
-  if (pid != 0) {
-    int status = 0;
-    if (pid < 0 || waitpid(pid, &status, 0) < 0) {
-      rmdir(dir_template);
-      return 0;
-    }
-  } else {
-    execlp("sh", "sh", "-c", command, (char *)NULL);
-    _exit(127);
-  }
-  char frame_path[192];
-  int index = 1; /* ffmpeg numbers image sequences from 1. */
-  while (index <= ANIM_MAX_FRAMES) {
-    snprintf(frame_path, sizeof(frame_path), pattern, index);
-    unsigned char *data = NULL;
-    size_t size = 0;
-    if (!read_small_file(frame_path, &data, &size)) break;
-    free(data);
-    char **grown = realloc(entry->frames, (size_t)(index + 1) * sizeof(char *));
-    if (!grown) break;
-    entry->frames = grown;
-    entry->frames[index] = my_strdup(frame_path);
-    if (!entry->frames[index]) break;
-    index++;
-  }
-  if (index < 2) {
-    for (int i = 0; i < index; i++) {
-      unlink(entry->frames[i]);
-      free(entry->frames[i]);
-    }
-    free(entry->frames);
-    entry->frames = NULL;
-    rmdir(dir_template);
+  strcpy(entry->directory, "/tmp/capstan-anim-XXXXXX");
+  if (!mkdtemp(entry->directory)) {
+    entry->directory[0] = 0;
     return 0;
   }
-  entry->frame_count = index;
-  return 1;
+  char pattern[96], count[16], filter[64];
+  snprintf(pattern, sizeof(pattern), "%s/%%03d.png", entry->directory);
+  snprintf(count, sizeof(count), "%d", ANIM_MAX_FRAMES);
+  snprintf(filter, sizeof(filter), "fps=5,scale=%d:-2:flags=neighbor", scale_width_px);
+  pid_t pid = fork();
+  if (pid == 0) {
+    int fd = open("/dev/null", O_WRONLY);
+    if (fd >= 0 && fd != STDERR_FILENO) {
+      dup2(fd, STDERR_FILENO);
+      close(fd);
+    }
+    if (scale_width_px > 0)
+      execlp("ffmpeg", "ffmpeg", "-nostdin", "-v", "error", "-y", "-i", source,
+             "-vf", filter, "-frames:v", count, pattern, (char *)NULL);
+    else
+      execlp("ffmpeg", "ffmpeg", "-nostdin", "-v", "error", "-y", "-i", source,
+             "-frames:v", count, pattern, (char *)NULL);
+    _exit(127);
+  }
+  if (pid < 0) return 0;
+  int status;
+  pid_t waited;
+  do {
+    waited = waitpid(pid, &status, 0);
+  } while (waited < 0 && errno == EINTR);
+  if (waited < 0 || !WIFEXITED(status) || WEXITSTATUS(status)) return 0;
+  while (entry->frame_count < ANIM_MAX_FRAMES) {
+    char path[96];
+    snprintf(path, sizeof(path), "%s/%03d.png", entry->directory, entry->frame_count + 1);
+    if (access(path, R_OK) != 0) break;
+    entry->frame_count++;
+  }
+  return entry->frame_count > 0;
+}
+
+static int read_animation_frame(AnimationEntry *entry, int index,
+                                unsigned char **data, size_t *size) {
+  char path[96];
+  snprintf(path, sizeof(path), "%s/%03d.png", entry->directory, index + 1);
+  return read_small_file(path, data, size);
 }
 
 static AnimationEntry *anim_find(const char *path) {
@@ -281,8 +272,9 @@ static AnimationEntry *anim_ensure(const char *path, int width_px) {
     for (size_t i = 0; i + 1 < size; i++) {
       if (data[i] == 0x21 && data[i + 1] == 0xf9 && ++animated > 1) break;
     }
+    animated = animated > 1;
   } else if (!strcmp(extension, "webp")) {
-    animated = size > 20 && !memcmp(data + 12, "ANIM", 4);
+    animated = size > 20 && !memcmp(data + 12, "VP8X", 4) && (data[20] & 2);
   } else if (!strcmp(extension, "mp4")) {
     animated = 1; /* Video always plays; ffmpeg fails loudly enough on errors. */
   }
@@ -297,8 +289,7 @@ static AnimationEntry *anim_ensure(const char *path, int width_px) {
   entry->animated = decode_animation_frames(path,
       !strcmp(extension, "mp4") ? width_px : 0, entry);
   if (!entry->animated) {
-    free(entry->path);
-    memset(entry, 0, sizeof(*entry));
+    anim_entry_free(entry);
     g_anim_count--;
   }
   return entry;
@@ -745,7 +736,7 @@ static void anim_emit_frame(FILE *out, AnimationEntry *entry,
   p->frame_index = (p->frame_index + 1) % entry->frame_count;
   unsigned char *data = NULL;
   size_t size = 0;
-  if (!read_small_file(entry->frames[p->frame_index], &data, &size)) {
+  if (!read_animation_frame(entry, p->frame_index, &data, &size)) {
     return;
   }
   emit_png_payload(out, data, size, item);
@@ -803,7 +794,7 @@ void terminal_image_draw(FILE *out, const TerminalImage *items, int count) {
       if (p->frame_index < 0) p->frame_index = 0;
       unsigned char *data = NULL;
       size_t size = 0;
-      if (!read_small_file(entry->frames[p->frame_index], &data, &size))
+      if (!read_animation_frame(entry, p->frame_index, &data, &size))
         continue;
       emit_png_payload(out, data, size, &items[i]);
       free(data);

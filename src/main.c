@@ -274,7 +274,7 @@ static void flash_copy_active_selection(void) {
 
 static int stop_active_stream(void) {
   if (agent_root_pending(L)) {
-    /* The runtime cancels only its root/reviewer, then finalizes once. */
+    /* The runtime cancels only its root, then finalizes once. */
     int top = lua_gettop(L);
     lua_getglobal(L, "agent_cancel_root");
     if (!lua_isfunction(L, -1)) {
@@ -299,6 +299,15 @@ static int stop_active_stream(void) {
   if (!compacting)
     append_to_last_message("\n[stopped]\n", MSG_AGENT);
   return 1;
+}
+
+/* Registering into the pump only shows feedback: the pump already requested
+ * the stop, and child processes, streaming and the run loop act on it. */
+static void user_interrupt_feedback(void) {
+  const char *activity = agent_activity();
+  if (activity && strcmp(activity, "Stopping") == 0)
+    return;
+  agent_set_activity("Stopping");
 }
 
 static int g_mouse_press_y = -1, g_mouse_press_x = -1;
@@ -1370,8 +1379,7 @@ static int run_embedded_self_test(void) {
   const char *expected[] = {"/file", "/write", "/edit", "/shell", "/fetch",
                             "/logs", "/skills", "/models", "/info", "/mcp",
                             "/plan", "/implement", "/auth",
-                            "/logout", "/connect", "/vcs", "/issues",
-                            "/refresh"};
+                            "/logout", "/connect", "/vcs", "/refresh"};
   int ok = 1;
 
   printf("binary: %s\n", APP_BINARY_NAME);
@@ -1696,7 +1704,10 @@ int main(int argc, char *argv[]) {
   noecho();
   timeout(0);
   keypad(stdscr, TRUE);
+  tui_set_interrupt_handler(user_interrupt_feedback);
   define_key("\033[200~", TUI_KEY_PASTE_BEGIN);
+  define_key("\033[13;2u", TUI_KEY_SHIFT_ENTER);   /* CSI u */
+  define_key("\033[27;2;13~", TUI_KEY_SHIFT_ENTER); /* xterm modifyOtherKeys */
   define_key("\033[1;2A", APP_KEY_SHIFT_UP);
   define_key("\033[1;2B", APP_KEY_SHIFT_DOWN);
   define_key("\033[1;6A", TUI_KEY_TASKS_COLLAPSE);
@@ -1787,9 +1798,9 @@ int main(int argc, char *argv[]) {
       continue;
     }
 
-    /* Key/resize events must not starve background reviews or HTTP streams.
+    /* Key/resize events must not starve background work or HTTP streams.
        The idle branch above also polls; keep the same driving cadence here so
-       a continuous resize or paste cannot block background completion. */
+       a continuous resize or paste cannot block background work. */
     http_poll_limited(L, 2);
     if (!popup_is_active()) background_work_poll_lua(L);
 

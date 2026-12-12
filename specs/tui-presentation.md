@@ -51,8 +51,11 @@ marker. Input uses the native terminal cursor through ncurses; its color, shape
 and blinking follow the terminal's behavior/settings. Capstan does not emulate
 blinking/fading with redraw timers or override cursor styling with terminal-specific
 escape sequences. Cursor visibility still follows the existing focus handling.
-These are renderer-only changes; input contents, wrapping/cursor offsets, model
-context, logs, persisted state, CLI output and plugin APIs are unchanged.
+The draft keeps two visible rows and scrolls to keep the caret visible. A hard
+newline (including an empty line) starts at the left edge; long lines wrap by
+terminal cell width. The same layout supplies rendered rows and caret position.
+These are renderer-only changes; draft contents, model context, logs, persisted
+state, CLI output and plugin APIs are unchanged.
 PTY palette tests cover the absence of the marker, native cursor visibility,
 mode label, profile color in both locations and removal of the unconditional
 start-screen `ready` line.
@@ -83,16 +86,3 @@ control sanitization, workspace labels and usage formatting.
 `make test-tui-input`: real ncurses colors, Markdown emphasis, shell mouse
 controls, task view persistence, reasoning metadata and draft preservation.
 `make test-http-lua`: shell projection integration and task/runtime adapters.
-
-## Completion review status
-
-Opt-in [completion review](completion-review.md) uses a separate compact upper
-purple indicator: queue, review, repairs and rechecks (with cycle counts).
-It is not the lower Thinking/Answering activity label. Runtime owns the label
-through `agent.set_review_status`; nil/empty clears it on terminal cleanup.
-Held final drafts are not shown as accepted while review is pending; ordinary
-tool commentary remains visible. During queued/running review the foreground slot
-is free: new prompts and writes run without waiting for the reviewer. Review
-results are anchored to their original message; newer requests supersede automatic
-repairs and acceptance of old drafts. Status labels are Queued, Review, Fixing and
-Rechecking. See the completion-review lifecycle for CLI/ACP differences.

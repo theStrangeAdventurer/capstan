@@ -375,6 +375,23 @@ return {id = "wait_pick_test", command = "/waitpick", history = false,
             until(lambda: b"\x1b[?2004h" in screen, "terminal startup")
             # Wait for initial rendering after plugin and session initialization.
             until(lambda: b"Shift+Tab" in screen, "initial screen")
+            if case in ('shift_enter', 'shift_enter_wait'):
+                if case == 'shift_enter_wait':
+                    send('delegate\r')
+                    until(lambda: (root / 'waiting').exists(), 'nested wait before Shift+Enter')
+                send('firstlast\x1bOD\x1bOD\x1bOD\x1bOD')
+                sequence = '\x1b[13;2u' if case == 'shift_enter' else '\x1b[27;2;13~'
+                send(sequence + 'second ')
+                pause()  # Give the editor a chance to process Shift+Enter before Enter.
+                assert not (root / 'captured').exists(), 'Shift+Enter submitted the draft'
+                if case == 'shift_enter_wait':
+                    (root / 'release').touch()
+                    until(lambda: (root / 'finished').exists(), 'nested wait finished')
+                send('\r')
+                until(lambda: (root / 'captured').exists(), 'Enter submitted the multiline draft')
+                assert json.loads((root / 'captured').read_text())[-1]['content'] == 'first\nsecond last'
+                print(f'TUI {case}: Shift+Enter inserts at cursor; Enter submits: ok')
+                return
             if case in ('paste_blocks', 'paste_blocks_wait'):
                 if case == 'paste_blocks_wait':
                     send('delegate\r')
@@ -518,7 +535,7 @@ return {id = "wait_pick_test", command = "/waitpick", history = false,
                     pause(0.6)
                     copied = root / 'copied'
                     copied.unlink(missing_ok=True)
-                    if b'\x1b[?1006h' in screen:
+                    if (b'\x1b[?1006h' in screen or b'\x1b[?1006;1000h' in screen):
                         send(f'\x1b[<0;{width - 1};{row}M\x1b[<0;{width - 1};{row}m')
                     else:
                         os.write(master, b'\x1b[M' + bytes((32, width + 31, row + 32)) +
@@ -535,7 +552,7 @@ return {id = "wait_pick_test", command = "/waitpick", history = false,
                 assert not (root / 'captured').exists(), 'show-session called the model'
                 copy_row(2, 110, header['title'])
                 copy_row(3, 110, header['id'])
-                if b'\x1b[?1006h' in screen:
+                if (b'\x1b[?1006h' in screen or b'\x1b[?1006;1000h' in screen):
                     send('\x1b[<0;107;1M\x1b[<0;107;1m')
                 else:
                     os.write(master, b'\x1b[M' + bytes((32, 139, 33)) +
@@ -650,7 +667,7 @@ return {id = "wait_pick_test", command = "/waitpick", history = false,
                 # Centered framed label; click its text, not the chevron.
                 assert b'[ Tasks 0/12 ' in screen, 'framed summary missing'
                 assert '\u256d'.encode() in screen, 'rounded panel border missing'
-                if b'\x1b[?1006h' in screen:
+                if (b'\x1b[?1006h' in screen or b'\x1b[?1006;1000h' in screen):
                     send('\x1b[<0;55;17M\x1b[<0;55;17m')
                 else:
                     os.write(master, b'\x1b[M' + bytes((32, 87, 49)) +
@@ -659,7 +676,7 @@ return {id = "wait_pick_test", command = "/waitpick", history = false,
                 pause()
                 assert view_on_disk() == 1, 'mouse toggled twice'
                 # The same centered text on the input border expands the panel.
-                if b'\x1b[?1006h' in screen:
+                if (b'\x1b[?1006h' in screen or b'\x1b[?1006;1000h' in screen):
                     send('\x1b[<0;55;26M\x1b[<0;55;26m')
                 else:
                     os.write(master, b'\x1b[M' + bytes((32, 87, 58)) +
@@ -764,7 +781,7 @@ return {id = "wait_pick_test", command = "/waitpick", history = false,
 
             def link_click(row, col, shift=True):
                 code = 32 + (4 if shift else 0)
-                if b"\x1b[?1006h" in screen:
+                if ((b'\x1b[?1006h' in screen or b'\x1b[?1006;1000h' in screen) or b'\x1b[?1006;1000h' in screen):
                     modifier = 4 if shift else 0
                     send(f"\x1b[<{modifier};{col};{row}M\x1b[<{modifier};{col};{row}m")
                 else:
@@ -773,7 +790,7 @@ return {id = "wait_pick_test", command = "/waitpick", history = false,
                              b"\x1b[M" + bytes((32 + 3, 32 + col, 32 + row)))
 
             def link_shift_click(row, col):
-                if b"\x1b[?1006h" in screen:
+                if ((b'\x1b[?1006h' in screen or b'\x1b[?1006;1000h' in screen) or b'\x1b[?1006;1000h' in screen):
                     send(f"\x1b[<4;{col};{row}M\x1b[<4;{col};{row}m")
                 else:
                     os.write(master, b"\x1b[M" + bytes((32 + 4, 32 + col, 32 + row)) +
@@ -858,7 +875,7 @@ return {id = "wait_pick_test", command = "/waitpick", history = false,
                     placement = match
                 assert placement, "no absolute placement to click"
                 row, col = int(placement.group(1)), int(placement.group(2))
-                if b"\x1b[?1006h" in screen:
+                if ((b'\x1b[?1006h' in screen or b'\x1b[?1006;1000h' in screen) or b'\x1b[?1006;1000h' in screen):
                     press = f"\x1b[<0;{col + 1};{row + 1}M\x1b[<0;{col + 1};{row + 1}m"
                     send(press)
                 else:
@@ -896,7 +913,7 @@ return {id = "wait_pick_test", command = "/waitpick", history = false,
                 # still start at the top of the pane, not image-height rows lower.
                 until(lambda: b"TAIL_MARKER" in screen, "text below the off-screen band")
                 start = bytes(screen).count(b"\x1b_Ga=T,f=100")
-                sgr_mouse = b"\x1b[?1006h" in screen
+                sgr_mouse = ((b'\x1b[?1006h' in screen or b'\x1b[?1006;1000h' in screen) or b'\x1b[?1006;1000h' in screen)
                 for _ in range(10):
                     # Wheel up over the message pane: 3 lines per event.
                     if sgr_mouse:
@@ -1043,7 +1060,7 @@ return {id = "wait_pick_test", command = "/waitpick", history = false,
                 # Status shares the command row; the fold marker is next.
                 row = 4 if manual else 7  # Session overlay reserves no chat rows.
                 def click():
-                    if b"\x1b[?1006h" in screen:
+                    if ((b'\x1b[?1006h' in screen or b'\x1b[?1006;1000h' in screen) or b'\x1b[?1006;1000h' in screen):
                         send(f"\x1b[<0;3;{row}M\x1b[<0;3;{row}m")
                     else:
                         # Older xterm terminfo advertises the X10 protocol.
@@ -1141,7 +1158,7 @@ return {id = "wait_pick_test", command = "/waitpick", history = false,
 
 
 if __name__ == "__main__":
-    for scenario in ("paste_blocks", "paste_blocks_wait", "assembly_input", "background_monitor", "palette", "palette_16", "session_copy", "tasks", "tasks_wait", "tasks_collapsed", "reasoning", "reasoning_wait", "workspace_footer", "workspace_footer_custom", "markdown", "queued", "handoff", "manual", "normal", "autocomplete", "autocomplete_busy",
+    for scenario in ("shift_enter", "shift_enter_wait", "paste_blocks", "paste_blocks_wait", "assembly_input", "background_monitor", "palette", "palette_16", "session_copy", "tasks", "tasks_wait", "tasks_collapsed", "reasoning", "reasoning_wait", "workspace_footer", "workspace_footer_custom", "markdown", "queued", "handoff", "manual", "normal", "autocomplete", "autocomplete_busy",
                      "permit_handoff", "permit_new", "shell_multiline",
                      "shell", "shell_wait", "shell_manual", "file_image", "file_image_clear", "terminal_image",
                      "links", "links_path", "links_plain", "links_code", "links_code_url", "links_code_fenced_path", "terminal_image_scroll", "terminal_image_off",

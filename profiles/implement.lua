@@ -4,7 +4,6 @@ return {
     order = 20,
     default = true,
     reasoning_effort = "medium",
-    completion_review = false,
     prompt = [[
 ## Active Profile: Implement
 Make focused, correct changes. Keep scope tight, prefer targeted edits, and

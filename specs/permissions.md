@@ -236,20 +236,6 @@ dangling links, explicit denies under YOLO, and benchmark confinement.
 Pure permission matching and saved-rule string escaping can be tested through
 `permit_logic.c` without linking ncurses, Lua, or curl.
 
-## Review issue metadata
-
-The `issues` model tool is a bounded session-metadata operation (`permission =
-false`), not workspace write access. It can read or mark executor responses;
-only the internal runtime protocol can publish reviewer verdicts, and only the
-manual `/issues accept` command exposes user risk acceptance. Subagents cannot
-collect or dispatch the parent issue tool, even through explicit whitelists.
-See [issues](issues.md). The [completion reviewer](completion-review.md) uses
-only immutable snapshot-backed `file_read`, never a live-read fallback. Capture
-uses non-prompting persistent read permissions, repeated by native reads;
-run-local allowances are not inherited yet. Denied eligible files make review
-incomplete. Sensitive/ignored paths and symlinks are excluded. The managed write
-barrier is cooperative, not an OS lock or a sandbox against external writers.
-
 ## Sensitive filename heuristic
 
 `src/permit_logic.c:permit_path_is_sensitive` owns the shared basename policy,
@@ -266,9 +252,5 @@ recognized source/document extensions as sensitive (for example `tokens.lua`,
 apply to `.env.tokens.lua`, `secret_tokens.py`, `tokens.json`, `tokens.lua.bak`,
 or extensionless token stores. Matching remains case-insensitive.
 
-The same rule serves read/write permission scopes, file-read batches, and native
-review working-tree/HEAD snapshots. Snapshots additionally exclude private key,
-shell-config, credential-directory and VCS-internal paths at every component;
-those stricter exclusions remain unchanged. Native classifier failures to fit a
-name in its bounded buffer fail closed. Tests cover readable source, protected
-data files, batch results, and inclusion in review snapshots.
+The same rule serves read/write permission scopes and file-read batches.
+Tests cover readable source, protected data files, and batch results.

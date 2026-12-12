@@ -114,8 +114,7 @@ static int snapshot_messages(void) {
       continue;
     SessionMessage *target = &g_active.messages[g_active.message_count++];
     target->role = source->role == MSG_USER ? SESSION_ROLE_USER :
-                   source->role == MSG_REVIEW ? SESSION_ROLE_REVIEW :
-                                               SESSION_ROLE_ASSISTANT;
+                                              SESSION_ROLE_ASSISTANT;
     target->shell_output = source->shell_output; /* Borrowed for serialization. */
     target->model_history_json = source->model_history_json;
     target->text = source->text;
@@ -169,12 +168,8 @@ int session_manager_save(void) {
 }
 
 static Session *g_tasks_session = NULL;
-static unsigned long g_issues_token = 1;
-
-unsigned long session_manager_issues_token(void) { return g_issues_token; }
 
 void session_manager_tasks_session(Session *session) {
-  if (session != g_tasks_session) g_issues_token++;
   g_tasks_session = session;
 }
 
@@ -239,20 +234,7 @@ int session_manager_set_tasks(const char *json) {
                               SESSION_TASKS_MAX_BYTES);
 }
 
-const char *session_manager_issues(void) {
-  const Session *session = g_tasks_session ? g_tasks_session : &g_active;
-  return session->issues_json ? session->issues_json : "";
-}
-
-int session_manager_set_issues(const char *json, unsigned long token) {
-  if (token != g_issues_token) return 0;
-  Session *session = g_tasks_session ? g_tasks_session : &g_active;
-  return set_session_artifact(session, &session->issues_json, json,
-                              (size_t)-1); /* Lua bounds active state; archive is lossless. */
-}
-
 static void install_loaded(Session *loaded) {
-  g_issues_token++;
   clear_messages();
   for (size_t i = 0; i < loaded->message_count; i++) {
     SessionMessage *source = &loaded->messages[i];
@@ -263,8 +245,7 @@ static void install_loaded(Session *loaded) {
     Messages *messages = get_messages();
     size_t previous_size = messages ? messages->size : 0;
     add_message(text, raw, source->role == SESSION_ROLE_USER ? MSG_USER :
-                           source->role == SESSION_ROLE_REVIEW ? MSG_REVIEW :
-                                                                MSG_AGENT);
+                                                              MSG_AGENT);
     Message *installed = messages && messages->size > previous_size
                              ? messages->items[messages->size - 1]
                              : NULL;
@@ -293,7 +274,6 @@ static void install_loaded(Session *loaded) {
   loaded->messages = NULL;
   loaded->message_count = 0;
   loaded->tasks_json = NULL;
-  loaded->issues_json = NULL;
   release_snapshot();
   agent_restore_usage(g_active.usage);
   g_saved_usage = g_active.usage;
@@ -314,7 +294,6 @@ int session_manager_new(void) {
   clear_messages();
   session_free(&g_active);
   g_active = created;
-  g_issues_token++;
   agent_restore_usage(g_active.usage);
   g_saved_usage = g_active.usage;
   g_saved_revision = agent_messages_revision();
@@ -347,7 +326,6 @@ int session_manager_switch(const char *id) {
 int session_manager_init_selected(const char *workspace_root,
                                   const char *session_id) {
   session_free(&g_active);
-  g_issues_token++;
   g_initialized = 0;
   log_set_session_id(NULL);
   if (!session_store_init(workspace_root))
@@ -381,7 +359,6 @@ int session_manager_init_selected(const char *workspace_root,
 
 fail:
   session_free(&g_active);
-  g_issues_token++;
   g_initialized = 0;
   log_set_session_id(NULL);
   return 0;
@@ -469,6 +446,5 @@ void session_manager_shutdown(void) {
   if (g_initialized && session_dirty())
     session_manager_save();
   session_free(&g_active);
-  g_issues_token++;
   g_initialized = 0;
 }

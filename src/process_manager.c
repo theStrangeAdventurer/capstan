@@ -57,12 +57,6 @@ static int ensure_nonce(void) {
   nonce_pid = getpid();
   return 1;
 }
-static char *copy_text(const char *s) {
-  size_t n = strlen(s) + 1;
-  char *p = malloc(n);
-  if (p) memcpy(p, s, n);
-  return p;
-}
 long long process_manager_now_ms(void) {
   struct timespec ts;
   if (clock_gettime(CLOCK_MONOTONIC, &ts) != 0) return 0;
@@ -257,6 +251,14 @@ int process_manager_start(const char *command, char *const argv[],
   }
   close(out[0]); close(err[0]); return 0;
 }
+/* Esc sets this once; running tools kill their child and report cancellation,
+ * and the agent runtime ends the turn at its next boundary. */
+static int stop_requested;
+
+void process_manager_request_stop(void) { stop_requested = 1; }
+int process_manager_stop_requested(void) { return stop_requested; }
+void process_manager_clear_stop_request(void) { stop_requested = 0; }
+
 static void signal_group(Record *r, int sig) {
   siginfo_t info;
   memset(&info, 0, sizeof(info));
@@ -380,9 +382,20 @@ int process_manager_get(const char *id, ProcessSnapshot *snapshot) {
   if (!r || !snapshot) return 0;
   *snapshot = r->s; return 1;
 }
-char *process_manager_raw_output(const char *id, int stderr_stream) {
+char *process_manager_raw_output_bytes(const char *id, int stderr_stream,
+                                       size_t *size) {
   Record *r = find(id);
-  return r ? copy_text(r->text[!!stderr_stream]) : NULL;
+  if (!r) return NULL;
+  int i = !!stderr_stream;
+  char *copy = malloc(r->len[i] + 1);
+  if (!copy) return NULL;
+  if (r->len[i]) memcpy(copy, r->text[i], r->len[i]);
+  copy[r->len[i]] = 0;
+  if (size) *size = r->len[i];
+  return copy;
+}
+char *process_manager_raw_output(const char *id, int stderr_stream) {
+  return process_manager_raw_output_bytes(id, stderr_stream, NULL);
 }
 /* One sanitizer for metadata and public output. Always process the entire
  * retained prefix before imposing display bounds or selecting complete lines. */

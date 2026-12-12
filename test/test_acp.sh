@@ -19,7 +19,7 @@ return {
       context_limit = 131072,
     },
   },
-  agent = {completion_review = false, max_stream_retries = 0},
+  agent = {max_stream_retries = 0},
   hooks = {
     before_request = function(ctx)
       local capture = os.getenv("ACP_CAPTURE_PATH")
@@ -257,7 +257,7 @@ config = f'''return {{
       context_limit = 131072,
     }},
   }},
-  agent = {{completion_review = false, max_stream_retries = 0}},
+  agent = {{max_stream_retries = 0}},
   mcp = {{
     enabled = true,
     servers = {{{{
@@ -443,7 +443,7 @@ config = f'''return {{
     endpoint = "http://127.0.0.1:{port}/v1/chat/completions",
     model = "scoped-mcp-model", context_limit = 131072,
   }}}},
-  agent = {{completion_review = false, max_stream_retries = 0}},
+  agent = {{max_stream_retries = 0}},
 }}\n'''
 with open(os.path.join(home, ".config", "capstan", "config.lua"), "w", encoding="utf-8") as file:
     file.write(config)
@@ -627,7 +627,7 @@ config = f'''return {{
       context_limit = 131072,
     }},
   }},
-  agent = {{completion_review = false, max_stream_retries = 0}},
+  agent = {{max_stream_retries = 0}},
 }}\n'''
 with open(os.path.join(home, ".config", "capstan", "config.lua"), "w", encoding="utf-8") as file:
     file.write(config)

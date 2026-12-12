@@ -3,7 +3,6 @@ local images = require("agent.images")
 local mcp_client = require("agent.mcp")
 local profiles = require("agent.profiles")
 local tasks = require("agent.tasks")
-local issues = require("agent.issues")
 
 local sessions = {}
 local next_session = 1
@@ -374,7 +373,6 @@ local function start_prompt(id, params)
     end
 
     tasks.use_store(session.tasks)
-    issues.use_store(session.issues)
     local command = not has_image and parse_command(text) or nil
     if command and command.error then
         rpc_error(id, -32000, command.error)
@@ -571,7 +569,6 @@ handlers["session/new"] = function(id, params)
         cwd = cwd,
         messages = {},
         tasks = {json = ''},
-        issues = {json = ''},
         permission_scope = {allowed_tools = {}, allowed_targets = {}, full_control = false},
     }
     apply_profile_defaults(session, profile)

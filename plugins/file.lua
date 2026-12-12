@@ -1,5 +1,6 @@
 local workspace = require("agent.workspace")
 local images_runtime = require("agent.images")
+local tool_output = require("agent.tool_output")
 
 local plugin = {}
 
@@ -59,6 +60,43 @@ plugin.autocomplete = {
   multi = true,
 }
 
+-- Line paging keeps large reads inside file_read instead of shell `sed -n` ranges.
+local MAX_PAGE_LINES = 2000
+
+local function read_page(tool_args)
+	local offset = tonumber(tool_args.offset)
+	local limit = tonumber(tool_args.limit)
+	if tool_args.offset ~= nil and
+		(not offset or offset ~= math.floor(offset) or offset < 1) then
+		return nil, nil, "offset must be a positive integer"
+	end
+	if tool_args.limit ~= nil and
+		(not limit or limit ~= math.floor(limit) or limit < 1) then
+		return nil, nil, "limit must be a positive integer"
+	end
+	return offset or 1, math.min(limit or MAX_PAGE_LINES, MAX_PAGE_LINES), nil
+end
+
+-- Returns text, total lines, and the last line included. The byte budget keeps
+-- the result under the generic output bound, so the model never sees a silent
+-- truncation and always knows where to continue.
+local function page_content(content, offset, limit, budget_bytes)
+	if content == "" then return "", 0, 0 end
+	local lines = {}
+	for line in content:gmatch("([^\n]*)\n?") do lines[#lines + 1] = line end
+	local total = #lines
+	if offset > total then return "", total, offset - 1 end
+	local picked, bytes, index = {}, 0, offset
+	while index <= total and #picked < limit do
+		local size = #lines[index] + 1
+		if #picked > 0 and bytes + size > budget_bytes then break end
+		picked[#picked + 1] = lines[index]
+		bytes = bytes + size
+		index = index + 1
+	end
+	return table.concat(picked, "\n"), total, offset + #picked - 1
+end
+
 local function requested_filenames(ctx)
 	if type(ctx.tool_args) ~= "table" then
 		return ctx.args or {}, false
@@ -71,6 +109,15 @@ function plugin.handler(ctx)
 	if #filenames == 0 then
 		return "Usage: /file <filename...>", nil, false
 	end
+	local page_offset, page_limit, page_error
+	if type(ctx.tool_args) == "table" then
+		page_offset, page_limit, page_error = read_page(ctx.tool_args)
+	end
+	if page_error then
+		return "❌ " .. page_error, "❌ Cannot open file: " .. page_error, false
+	end
+	page_offset = page_offset or 1
+	page_limit = page_limit or MAX_PAGE_LINES
 
 	local function resolve_filename(filename)
 		local resolved = workspace.resolve_path(filename)
@@ -174,10 +221,27 @@ function plugin.handler(ctx)
 					table.insert(ui_parts, string.format("📦 %s (%d-byte binary file)", resolved_filename, #content))
 					table.insert(llm_parts, string.format("📦 %s is a %d-byte binary file; binary content was not inserted into the model request", resolved_filename, #content))
 				else
-					table.insert(ui_parts, "📄 " .. resolved_filename)
+					local max_bytes, max_lines = tool_output.limits()
+					local budget = math.max(512, max_bytes - 256)
+					local paged, total, last =
+						page_content(content, page_offset, math.min(page_limit, max_lines), budget)
+					local note
+					if total == 0 then
+						note = " (empty file)"
+					elseif page_offset > total then
+						note = string.format(" (offset %d is past %d lines)", page_offset, total)
+					elseif last < total then
+						note = string.format(" (lines %d-%d of %d)", page_offset, last, total)
+						paged = paged .. string.format(
+							"\n[... %d more lines. Continue with file_read offset=%d limit=%d]",
+							total - last, last + 1, math.min(max_lines, MAX_PAGE_LINES))
+					elseif page_offset > 1 then
+						note = string.format(" (lines %d-%d of %d)", page_offset, last, total)
+					end
+					table.insert(ui_parts, "📄 " .. resolved_filename .. (note or ""))
 					table.insert(llm_parts, string.format(
-						"📄 %s\n─────────────\n%s\n─────────────",
-						resolved_filename, content
+						"📄 %s%s\n─────────────\n%s\n─────────────",
+						resolved_filename, note or "", paged
 					))
 				end
 			end
@@ -204,7 +268,7 @@ end
 
 plugin.tool = {
 	name = "file_read",
-	description = "Read a local file, list a local directory, or read an embedded runtime asset from memory. For a Skill file starting with embedded:, pass the exact reference as path (e.g. embedded:skills/self-improvement/SKILL.md); do not resolve it on disk or search for a copy. Use path for one file; use paths to read several non-sensitive files in one call. External paths require permission. Use this for local file inspection instead of shell commands like cat, sed, or ls.",
+	description = "Read a local file, list a local directory, or read an embedded runtime asset from memory. For a Skill file starting with embedded:, pass the exact reference as path (e.g. embedded:skills/self-improvement/SKILL.md); do not resolve it on disk or search for a copy. Use path for one file; use paths to read several non-sensitive files in one call. External paths require permission. Use offset and limit to page a large file instead of shell commands like cat, sed, or head. Search contents with grep, not shell.",
 	parameters = {
 		type = "object",
 		properties = {
@@ -213,7 +277,9 @@ plugin.tool = {
 				type = "array",
 				items = { type = "string" },
 				description = "Several non-sensitive paths to read together. External paths require permission. Either path or paths must be provided."
-			}
+			},
+			offset = { type = "integer", minimum = 1, description = "First line to return, 1-based. Use with limit for paged reads of large files." },
+			limit = { type = "integer", minimum = 1, maximum = 2000, description = "Maximum lines to return starting at offset (default 2000)." }
 		},
 		minProperties = 1,
 		additionalProperties = false,

@@ -168,20 +168,3 @@ local closing = submit(); M.poll()
 M.shutdown()
 assert(pending[#pending].cancelled and not M.result(closing) and count() == retained)
 print('internal subagents: passed')
-
--- Paging belongs only to the internal reviewer schema, not the parent tool.
-local reviewer={snapshot={},budget={}}
-capstan.config.subagents.max_turns_cap=2
-args.tasks[1].max_turns=87
-local schema_handle=submit({reviewer=reviewer})
-M.poll()
-local child=pending[#pending]
-assert(child.opts.reviewer==reviewer and child.opts.max_turns==87)
-local spec=child.opts.tools[1]['function']
-assert(spec.parameters.properties.offset.minimum==0)
-assert(spec.parameters.properties.limit.maximum==48000)
-assert(spec.description:find('Batch paths must omit offset and limit',1,true))
-assert(ctx.tools[1]['function'].parameters==nil)
-child.cb.on_done({ok=true,text='clean',turns=1})
-M.poll(); assert(M.release(schema_handle))
-print('internal_subagents: reviewer-only paging schema passed')

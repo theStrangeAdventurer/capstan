@@ -43,4 +43,12 @@ int tui_layout_tasks_height(int available, int lines, int expanded);
 int tui_layout_tasks_scroll(int offset, int delta, int lines, int visible);
 int tui_layout_point_in_input(int rows, int cols, int y, int x);
 
+typedef struct {
+  size_t start, length;
+} TuiInputRow;
+
+/* Layout visible draft rows and the caret together in terminal cells. */
+void tui_layout_input(const char *text, size_t cursor, int width,
+                      TuiInputRow *rows, int height, int *row, int *col);
+
 #endif

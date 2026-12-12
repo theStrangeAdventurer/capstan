@@ -4,6 +4,32 @@
 #include <stdio.h>
 #include <string.h>
 
+void tui_layout_input(const char *text, size_t cursor, int width,
+                      TuiInputRow *rows, int height, int *row, int *col) {
+  memset(rows, 0, (size_t)height * sizeof(*rows));
+  int used = 0, found = 0;
+  size_t start = 0;
+  for (;;) {
+    size_t length = text_line_length(text + start, width);
+    size_t end = start + length;
+    char next = text[end];
+    if (used == height) {
+      memmove(rows, rows + 1, (size_t)(height - 1) * sizeof(*rows));
+      used--;
+    }
+    rows[used++] = (TuiInputRow){start, length};
+    /* A hard break owns its byte; a soft boundary belongs to the next row. */
+    if (!found && (cursor < end || ((next == '\n' || !next) && cursor == end))) {
+      *row = used - 1;
+      *col = text_columns(text + start, cursor - start);
+      if (*col >= width) *col = width - 1;
+      found = 1;
+    }
+    if (!next || (found && used == height)) break;
+    start = end + (next == '\n');
+  }
+}
+
 int tui_layout_session_height(int rows, int cols) {
   return rows >= INPUT_WIN_HEIGHT + 2 * MARGIN + 3 && cols >= 7 ? 2 : 0;
 }

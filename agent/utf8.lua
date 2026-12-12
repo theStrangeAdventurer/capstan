@@ -44,6 +44,27 @@ local function sequence_length(value, index)
     return nil
 end
 
+-- True when a byte is a UTF-8 continuation byte (10xxxxxx).
+function M.is_continuation(byte)
+    return byte ~= nil and byte >= 0x80 and byte < 0xC0
+end
+
+-- Largest prefix length <= max_bytes that ends on a character boundary. Byte
+-- cuts must use this; splitting a multi-byte sequence yields invalid UTF-8.
+function M.boundary(value, max_bytes)
+    if type(value) ~= "string" then return 0 end
+    local cut = math.max(0, math.min(max_bytes, #value))
+    while cut > 0 and M.is_continuation(value:byte(cut + 1)) do
+        cut = cut - 1
+    end
+    return cut
+end
+
+-- Prefix of at most max_bytes, never ending inside a character.
+function M.safe_prefix(value, max_bytes)
+    return value:sub(1, M.boundary(value, max_bytes))
+end
+
 function M.sanitize(value)
     if type(value) ~= "string" or value == "" then return value, 0 end
     local parts = {}

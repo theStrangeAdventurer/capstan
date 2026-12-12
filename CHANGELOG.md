@@ -1,3 +1,9 @@
+# Unreleased
+
+## Removed
+- **Background completion review** — the `request_completion` completion gate, background reviewer, snapshot capture, repair cycles and all of their telemetry/profile/config plumbing are removed. The model ends turns with ordinary terminal text.
+- **Issues registry** — the `issues` model tool, `/issues` command, session `issues_json`/`issues_chunk` persistence and review-role messages are removed. Sessions written by older builds still open: the reader skips legacy `issues_json` fields, `issues_chunk` rows and `role: "review"` messages together with their attachment rows; surrounding messages, tasks and usage load intact. New sessions never write those rows.
+
 # Capstan v0.7.0
 
 > **Date:** 2026-11-26

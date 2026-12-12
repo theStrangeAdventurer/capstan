@@ -17,7 +17,6 @@ return {
   order = 40,
   reasoning_effort = "high",
   readonly = true,
-  completion_review = false,
   allowed_tools = {
     fetch = true,
     file_read = true,
@@ -73,10 +72,6 @@ the edit, the profile runs the narrowest meaningful project check and finalizes
 when it succeeds unless a distinct requested behavior remains uncovered. It
 must not reread unchanged files, repeat overlapping checks, or create a
 temporary validation harness without such a concrete gap.
-
-The built-in `implement` profile does not enable completion review. The bounded
-review remains available as an explicit opt-in through `agent.completion_review`
-or a custom profile for workflows that prefer the extra model pass.
 
 `plan` keeps model-initiated `file_read`, `fetch`, `logs`, and `subagents`
 tools. It removes write tools and shell from the model tool list, and the

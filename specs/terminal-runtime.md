@@ -25,6 +25,18 @@ requiring users to export `TERMINFO` or `TERMINFO_DIRS` manually.
   or confirm a permission. A paste started inside the dialog follows the same
   rule. Key decoding is restored on both the dialog and main window at the end.
 
+## Shift+Enter
+
+The input editor accepts CSI u (`ESC [ 13 ; 2 u`) and xterm modifyOtherKeys
+(`ESC [ 27 ; 2 ; 13 ~`) encodings for Shift+Enter. Capstan does not change the
+terminal's keyboard protocol. If a terminal sends the same bytes for both keys,
+Capstan cannot distinguish them. In WezTerm, a targeted entry in `config.keys`
+sends the distinct code without changing how other keys are encoded:
+
+```lua
+{ key = "Enter", mods = "SHIFT", action = wezterm.action.SendString("\027[13;2u") },
+```
+
 ## Mouse selection
 
 The main message pane highlights text while the left button is held, not only

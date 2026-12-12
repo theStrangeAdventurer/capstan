@@ -277,8 +277,6 @@ Feature specs:
 - [CLI run mode](specs/cli-run.md)
 - [CI binaries](specs/ci-binaries.md)
 - [Compact command](specs/compact-command.md)
-- [Completion review — implementation status](specs/completion-review.md)
-- [Review issues and verdict protocol](specs/issues.md)
 - [Config](specs/config.md)
 - [Context refresh](specs/context-refresh.md)
 - [Embedded runtime assets](specs/embedded-runtime-assets.md)

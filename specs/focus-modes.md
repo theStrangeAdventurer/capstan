@@ -59,6 +59,7 @@ matching `Enter`.
 |-----|--------|
 | Printable chars | Insert into input buffer |
 | `Enter` | Submit input |
+| `Shift+Enter` | Insert a newline at the cursor without submitting, including while the agent is working. Requires the terminal to send a distinct [Shift+Enter sequence](terminal-runtime.md#shiftenter). |
 | `←`/`→` | Move cursor in input |
 | `Backspace` | Delete character |
 | `Ctrl-W` / `Option+Backspace` | Delete the previous word. Option requires the terminal to encode it as Meta (`Esc`, then Backspace). |

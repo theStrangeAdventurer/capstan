@@ -9,7 +9,6 @@ package.loaded['agent.mcp'] = {ensure_initialized=noop, is_initialized=function(
 package.loaded['agent.profiles'] = {get=function() return {name='implement'} end,
     names=function() return {'implement'} end}
 package.loaded['agent.tasks'] = {use_store=noop}
-package.loaded['agent.issues'] = {use_store=noop}
 local sent, runs = {}, {}
 acp = {send=function(s) sent[#sent+1]=json.decode(s) end,
     set_directory=function() return true end, commands=function() return {} end,

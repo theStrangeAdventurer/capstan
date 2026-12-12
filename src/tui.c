@@ -1594,13 +1594,13 @@ void render_all(void) {
   popup_render_message();
   popup_render();
   present_frame(msgs->size == 0);
-  /* Overlays and popups own the same cells; do not paint over them. */
+  /* Overlays and popups own the same cells; do not paint over them. Frame
+   * cadence needs no recursive redraw: the main loop re-renders at the idle
+   * interval (50ms) and terminal_image_draw below advances a due frame.
+   * Recursing here re-entered render_all while the frame was still due and
+   * overflowed the stack (SIGSEGV). */
   int image_count = (popup_is_active() || popup_is_message_active() ||
                      session_overlay_visible()) ? 0 : g_images.count;
-  /* A placed animation must keep its frame cadence even when the event loop
-   * has no other reason to redraw. */
-  if (image_count > 0 && terminal_image_playback_due(g_images.items, image_count))
-    render_all();
   terminal_image_draw(stdout, g_images.items, image_count);
 
   delwin(msg_win);

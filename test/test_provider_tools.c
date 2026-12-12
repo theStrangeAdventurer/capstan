@@ -1933,7 +1933,6 @@ static MunitResult test_builtin_profiles_are_plan_and_implement(
       "assert(#names == 2)\n"
       "assert(names[1] == 'implement')\n"
       "assert(names[2] == 'plan')\n"
-      "assert(profiles.get('implement').completion_review == false)\n"
       "assert(profiles.get('fast') == nil)\n");
   munit_assert_int(rc, ==, LUA_OK);
 
@@ -3120,7 +3119,7 @@ static MunitResult test_compact_uses_active_model_and_replaces_history(
   rc = luaL_dostring(L,
       "local json = require('vendor.rxi.json')\n"
       "assert(agent.history_sink()(json.encode({{role='assistant', content='I changed files', "
-      "tool_calls={{id='interrupted', type='function', ['function']={name='request_completion', "
+      "tool_calls={{id='interrupted', type='function', ['function']={name='file_write', "
       "arguments='{broken'}}}}})))");
   munit_assert_int(rc, ==, LUA_OK);
 
@@ -5019,58 +5018,6 @@ static MunitResult test_stream_tool_delta_logs_only_at_debug(
   return MUNIT_OK;
 }
 
-/* Exercise the runtime gate without native snapshots/background registry.
- * The controller holds the original draft until an explicit clean verdict. */
-static void install_completion_review_stub(lua_State *L) {
-  int rc = luaL_dostring(
-      L,
-      "REVIEW_FACTORIES = 0; REVIEW_ATTEMPTS = 0\n"
-      "package.loaded['agent.completion_review'] = {state = function() return {} end, new = function(config, context)\n"
-      "  assert(config.enabled == true)\n"
-      "  REVIEW_FACTORIES = REVIEW_FACTORIES + 1\n"
-      "  return {\n"
-      "    consume = function() return true end,\n"
-      "    dispose = function() end,\n"
-      "    poll = function() end,\n"
-      "    attempt = function(self, text, kind)\n"
-      "      assert(kind == 'review')\n"
-      "      REVIEW_ATTEMPTS = REVIEW_ATTEMPTS + 1\n"
-      "      REVIEW_DRAFT = text\n"
-      "      REVIEW_CLEAN = function() context.finalize(text, 'ready') end\n"
-      "    end,\n"
-      "  }\n"
-      "end}\n");
-  munit_assert_int(rc, ==, LUA_OK);
-}
-
-static void assert_completion_review_clean_publishes_draft(lua_State *L,
-                                                          int requests) {
-  munit_assert_int(post_stream_calls, ==, requests);
-  munit_assert_null(strstr(captured_agent_appends, "draft answer"));
-  int rc = luaL_dostring(L,
-      "assert(REVIEW_FACTORIES == 1 and REVIEW_ATTEMPTS == 1)\n"
-      "assert(REVIEW_DRAFT == 'draft answer')\n"
-      "assert(type(REVIEW_CLEAN) == 'function')\n");
-  munit_assert_int(rc, ==, LUA_OK);
-  size_t before = strlen(captured_agent_appends);
-  size_t messages_before = get_messages()->size;
-  rc = luaL_dostring(L, "REVIEW_CLEAN()");
-  munit_assert_int(rc, ==, LUA_OK);
-  munit_assert_string_equal(captured_agent_appends + before, "");
-  munit_assert_size(get_messages()->size, ==, messages_before + 1);
-  Message *event = get_messages()->items[messages_before];
-  munit_assert_int(event->role, ==, MSG_REVIEW);
-  munit_assert_not_null(strstr(event->text, "Background review result"));
-  munit_assert_not_null(strstr(event->text, "draft answer"));
-  munit_assert_int(post_stream_calls, ==, requests);
-  /* A duplicate/late verdict must not publish a second event. */
-  rc = luaL_dostring(L, "REVIEW_CLEAN(); assert(REVIEW_ATTEMPTS == 1)");
-  munit_assert_int(rc, ==, LUA_OK);
-  munit_assert_size(get_messages()->size, ==, messages_before + 1);
-  munit_assert_string_equal(captured_agent_appends + before, "");
-  munit_assert_int(post_stream_calls, ==, requests);
-}
-
 static MunitResult test_streamed_file_edit_tool_edits_file(
     const MunitParameter params[], void *data) {
   (void)params;
@@ -5087,11 +5034,7 @@ static MunitResult test_streamed_file_edit_tool_edits_file(
   set_permit_decision("allow");
   set_capstan_workdir(L, workdir);
 
-  int rc = luaL_dostring(
-      L, "capstan.config = {agent = {completion_review = true}}");
-  munit_assert_int(rc, ==, LUA_OK);
-  install_completion_review_stub(L);
-  rc = luaL_dofile(L, "agent/runtime.lua");
+  int rc = luaL_dofile(L, "agent/runtime.lua");
   munit_assert_int(rc, ==, LUA_OK);
   lua_pop(L, 1);
   load_real_file_edit_plugin(L);
@@ -5155,7 +5098,7 @@ static MunitResult test_streamed_file_edit_tool_edits_file(
   munit_assert_true(strstr(captured_agent_appends, "+BETA") != NULL);
 
   send_text_delta(L, "Running the focused validation before finalizing.");
-  /* Conversation/progress is visible before tool completion, even with review. */
+  /* Conversation/progress is visible before the tool call completes. */
   munit_assert_true(strstr(captured_agent_appends,
                            "Running the focused validation") != NULL);
   send_tool_call(L, "call_validate", "shell",
@@ -5163,108 +5106,10 @@ static MunitResult test_streamed_file_edit_tool_edits_file(
   munit_assert_true(strstr(captured_agent_appends,
                            "Running the focused validation") != NULL);
   munit_assert_true(strstr(captured_agent_appends, "Validating") != NULL);
-  int requests = post_stream_calls;
-  send_tool_call(L, "complete", "request_completion",
-                 "{\\\"status\\\":\\\"review\\\",\\\"text\\\":\\\"draft answer\\\"}");
-  assert_completion_review_clean_publishes_draft(L, requests);
 
   reset_captures(L);
   lua_close(L);
   unlink(path);
-  rmdir(workdir);
-  return MUNIT_OK;
-}
-
-static MunitResult test_unvalidated_multi_file_write_starts_completion_review(
-    const MunitParameter params[], void *data) {
-  (void)params;
-  (void)data;
-
-  char workdir[4096];
-  make_tmp_dir(workdir, sizeof(workdir), "provider-multi-edit");
-  char first_path[4096];
-  char second_path[4096];
-  snprintf(first_path, sizeof(first_path), "%s/one.txt", workdir);
-  snprintf(second_path, sizeof(second_path), "%s/two.txt", workdir);
-  write_file(first_path, "old-one\n");
-  write_file(second_path, "old-two\n");
-
-  lua_State *L = new_provider_state();
-  reset_captures(L);
-  set_permit_decision("allow");
-  set_capstan_workdir(L, workdir);
-
-  int rc = luaL_dostring(
-      L, "capstan.config = {agent = {completion_review = true}}");
-  munit_assert_int(rc, ==, LUA_OK);
-  install_completion_review_stub(L);
-  rc = luaL_dofile(L, "agent/runtime.lua");
-  munit_assert_int(rc, ==, LUA_OK);
-  lua_pop(L, 1);
-  load_real_file_edit_plugin(L);
-
-  call_agent_entry(L);
-  send_tool_call(L, "write-one", "file_edit",
-                 "{\\\"path\\\":\\\"one.txt\\\",\\\"old_text\\\":\\\"old-one\\\",\\\"new_text\\\":\\\"new-one\\\"}");
-  send_tool_call(L, "write-two", "file_edit",
-                 "{\\\"path\\\":\\\"two.txt\\\",\\\"old_text\\\":\\\"old-two\\\",\\\"new_text\\\":\\\"new-two\\\"}");
-  int requests = post_stream_calls;
-  send_tool_call(L, "complete", "request_completion",
-                 "{\\\"status\\\":\\\"review\\\",\\\"text\\\":\\\"draft answer\\\"}");
-  assert_completion_review_clean_publishes_draft(L, requests);
-
-  reset_captures(L);
-  lua_close(L);
-  unlink(first_path);
-  unlink(second_path);
-  rmdir(workdir);
-  return MUNIT_OK;
-}
-
-static MunitResult test_write_after_validation_restores_completion_review(
-    const MunitParameter params[], void *data) {
-  (void)params;
-  (void)data;
-
-  char workdir[4096];
-  make_tmp_dir(workdir, sizeof(workdir), "provider-post-validation-edit");
-  char first_path[4096];
-  char second_path[4096];
-  snprintf(first_path, sizeof(first_path), "%s/one.txt", workdir);
-  snprintf(second_path, sizeof(second_path), "%s/two.txt", workdir);
-  write_file(first_path, "old-one\n");
-  write_file(second_path, "old-two\n");
-
-  lua_State *L = new_provider_state();
-  reset_captures(L);
-  set_permit_decision("allow");
-  set_capstan_workdir(L, workdir);
-
-  int rc = luaL_dostring(
-      L, "capstan.config = {agent = {completion_review = true}}");
-  munit_assert_int(rc, ==, LUA_OK);
-  install_completion_review_stub(L);
-  rc = luaL_dofile(L, "agent/runtime.lua");
-  munit_assert_int(rc, ==, LUA_OK);
-  lua_pop(L, 1);
-  load_real_file_edit_plugin(L);
-
-  call_agent_entry(L);
-  send_tool_call(L, "write-one", "file_edit",
-                 "{\\\"path\\\":\\\"one.txt\\\",\\\"old_text\\\":\\\"old-one\\\",\\\"new_text\\\":\\\"new-one\\\"}");
-  send_tool_call(L, "validate", "shell",
-                 "{\\\"command\\\":\\\"npm test\\\"}");
-  send_tool_call(L, "write-two", "file_edit",
-                 "{\\\"path\\\":\\\"two.txt\\\",\\\"old_text\\\":\\\"old-two\\\",\\\"new_text\\\":\\\"new-two\\\"}");
-  int requests = post_stream_calls;
-  send_tool_call(L, "complete", "request_completion",
-                 "{\\\"status\\\":\\\"review\\\",\\\"text\\\":\\\"draft answer\\\"}");
-  assert_completion_review_clean_publishes_draft(L, requests);
-
-  reset_captures(L);
-  lua_close(L);
-  unlink(first_path);
-  unlink(second_path);
   rmdir(workdir);
   return MUNIT_OK;
 }
@@ -7710,8 +7555,8 @@ static MunitResult test_tool_output_is_bounded_before_continuation(
 
   munit_assert_not_null(strstr(
       captured_body,
-      "[Tool output truncated: 60000 bytes; use a narrower query or a paged "
-      "read.]"));
+      "[Tool output truncated: 60000 bytes; narrow the query, or read text "
+      "files with file_read offset/limit.]"));
   munit_assert_true(strlen(captured_body) < 60000);
   munit_assert_true(strstr(captured_logs,
                            "[tool] result_truncated name=large_output "
@@ -7880,59 +7725,7 @@ static MunitResult test_runtime_timeline_edges(
   return MUNIT_OK;
 }
 
-static MunitResult test_issues_subagent_boundary(const MunitParameter params[], void *data) {
-  (void)params; (void)data;
-  lua_State *L = new_provider_state();
-  reset_captures(L);
-  int rc = luaL_dostring(L,
-      "plugins.issues = dofile('plugins/issues.lua')\n"
-      "local dispatcher = require('agent.tools')\n"
-      "local parent = dispatcher.collect()\n"
-      "local found = false\n"
-      "for _, t in ipairs(parent) do if t['function'].name == 'issues' then found=true end end\n"
-      "assert(found)\n"
-      "for _, t in ipairs(dispatcher.collect({disable_subagents=true})) do\n"
-      "  assert(t['function'].name ~= 'issues')\n"
-      "end\n"
-      "plugins.issues.handler = function() error('child reached parent ledger') end\n"
-      "local result, success\n"
-      "dispatcher.handle_tool_calls({}, parent, {{id='child', name='issues', arguments='{\"operation\":\"read\"}'}}, '',\n"
-      " function(msgs) result=msgs[#msgs].content end, {depth=1,tools=parent,silent_tools=true,\n"
-      " callbacks={on_tool_done=function(_,_,ok) success=ok end}})\n"
-      "assert(success == false and result:find('not accessible to subagents',1,true), result)\n");
-  if (rc != LUA_OK) munit_errorf("%s", lua_tostring(L, -1));
-  reset_captures(L);
-  lua_close(L);
-  return MUNIT_OK;
-}
-
-static MunitResult test_bound_review_output(const MunitParameter params[], void *data) {
-  (void)params; (void)data;
-  lua_State *L = luaL_newstate();
-  luaL_openlibs(L);
-  agent_init(L);
-  clear_messages();
-  add_message(my_strdup("old:"), NULL, MSG_AGENT);
-  munit_assert_int(luaL_dostring(L, "sink=agent.output_sink()"), ==, LUA_OK);
-  add_message(my_strdup("new:"), NULL, MSG_AGENT);
-  munit_assert_int(luaL_dostring(L, "sink('review')"), ==, LUA_OK);
-  munit_assert_string_equal(get_messages()->items[0]->text, "old:review");
-  munit_assert_string_equal(get_messages()->items[1]->text, "new:");
-  clear_messages();
-  add_message(my_strdup("reloaded"), NULL, MSG_AGENT);
-  munit_assert_int(luaL_dostring(L, "sink('late'); agent.set_running(false)"), ==, LUA_OK);
-  munit_assert_string_equal(get_messages()->items[0]->text, "reloaded");
-  munit_assert_false(agent_is_running());
-  clear_messages();
-  lua_close(L);
-  return MUNIT_OK;
-}
-
 static MunitTest tests[] = {
-    {"/bound_review_output", test_bound_review_output, NULL, NULL,
-     MUNIT_TEST_OPTION_NONE, NULL},
-    {"/issues_subagent_boundary", test_issues_subagent_boundary, NULL, NULL,
-     MUNIT_TEST_OPTION_NONE, NULL},
     {"/runtime_timeline_edges", test_runtime_timeline_edges,
      NULL, NULL, MUNIT_TEST_OPTION_NONE, NULL},
     {"/runtime_telemetry_lifecycle", test_runtime_telemetry_lifecycle,
@@ -8246,12 +8039,6 @@ static MunitTest tests[] = {
      MUNIT_TEST_OPTION_NONE, NULL},
     {"/streamed_file_edit_tool_edits_file",
      test_streamed_file_edit_tool_edits_file, NULL, NULL,
-     MUNIT_TEST_OPTION_NONE, NULL},
-    {"/unvalidated_multi_file_write_starts_completion_review",
-     test_unvalidated_multi_file_write_starts_completion_review, NULL, NULL,
-     MUNIT_TEST_OPTION_NONE, NULL},
-    {"/write_after_validation_restores_completion_review",
-     test_write_after_validation_restores_completion_review, NULL, NULL,
      MUNIT_TEST_OPTION_NONE, NULL},
     {"/file_read_tool_uses_tool_args_path",
      test_file_read_tool_uses_tool_args_path, NULL, NULL,

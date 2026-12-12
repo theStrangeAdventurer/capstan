@@ -367,8 +367,7 @@ static char *json_field_string(const char *line, const char *field) {
       decoded = value <= 0x7f ? (char)value : '?';
       p += 4;
     }
-    if (decoded == '\0' && (strcmp(field, "tasks_json") == 0 ||
-                            strcmp(field, "issues_json") == 0)) goto fail;
+    if (decoded == '\0' && strcmp(field, "tasks_json") == 0) goto fail;
     if (!append_char(&out, &len, &cap, decoded)) goto fail;
     p++;
   }
@@ -490,38 +489,13 @@ int session_save(const Session *session) {
   char *id = json_escape(session->id);
   char *title = json_escape(session->title);
   char *tasks = session->tasks_json ? json_escape(session->tasks_json) : NULL;
-  int chunk_issues = session->issues_json && strlen(session->issues_json) > SESSION_ISSUES_MAX_BYTES;
-  char *issues = session->issues_json && !chunk_issues ? json_escape(session->issues_json) : NULL;
   int ok = id && title && (!session->tasks_json || tasks) &&
-           (!session->issues_json || chunk_issues || issues) &&
            fprintf(f, "{\"version\":%d,\"id\":%s,\"title\":%s,"
-                      "\"title_generated\":%d,\"created_at\":%lld,\"updated_at\":%lld,\"tasks_view\":%d%s%s%s%s}\n",
+                      "\"title_generated\":%d,\"created_at\":%lld,\"updated_at\":%lld,\"tasks_view\":%d%s%s}\n",
                    SESSION_VERSION, id, title, session->title_generated,
                    (long long)session->created_at,
                    (long long)session->updated_at, session->tasks_view,
-                   tasks ? ",\"tasks_json\":" : "", tasks ? tasks : "",
-                   issues ? ",\"issues_json\":" : "", issues ? issues : "") >= 0;
-  free(issues);
-  if (chunk_issues) {
-    size_t total = strlen(session->issues_json);
-    for (size_t offset = 0; ok && offset < total;) {
-      size_t length = total - offset;
-      if (length > SESSION_ISSUES_MAX_BYTES) length = SESSION_ISSUES_MAX_BYTES;
-      while (offset + length < total &&
-             ((unsigned char)session->issues_json[offset + length] & 0xc0) == 0x80)
-        length--;
-      char *chunk = malloc(length + 1);
-      if (!chunk) { ok = 0; break; }
-      memcpy(chunk, session->issues_json + offset, length);
-      chunk[length] = '\0';
-      char *escaped = json_escape(chunk);
-      free(chunk);
-      offset += length;
-      ok = escaped && fprintf(f, "{\"type\":\"issues_chunk\",\"issues_json\":%s,\"final\":%d}\n",
-                              escaped, offset == total) >= 0;
-      free(escaped);
-    }
-  }
+                   tasks ? ",\"tasks_json\":" : "", tasks ? tasks : "") >= 0;
   if (ok)
     ok = fprintf(f, "{\"type\":\"usage\",\"prompt_tokens\":%d,"
                     "\"completion_tokens\":%d,\"total_tokens\":%d,"
@@ -540,8 +514,7 @@ int session_save(const Session *session) {
                                               : (message->text ? message->text : ""));
     ok = text && raw &&
          fprintf(f, "{\"role\":\"%s\",\"text\":%s,\"raw_text\":%s}\n",
-                 message->role == SESSION_ROLE_USER ? "user" :
-                 message->role == SESSION_ROLE_REVIEW ? "review" : "assistant",
+                 message->role == SESSION_ROLE_USER ? "user" : "assistant",
                  text, raw) >= 0;
     free(text);
     free(raw);
@@ -676,7 +649,6 @@ void session_free(Session *session) {
   }
   free(session->messages);
   free(session->tasks_json);
-  free(session->issues_json);
   memset(session, 0, sizeof(*session));
 }
 
@@ -755,22 +727,19 @@ int session_load(const char *id, Session *session) {
         strlen(session->tasks_json) > SESSION_TASKS_MAX_BYTES)
       ok = 0;
   }
-  if (ok && session_json_field(line, "issues_json")) {
-    session->issues_json = json_field_string(line, "issues_json");
-    if (!session->issues_json ||
-        strlen(session->issues_json) > SESSION_ISSUES_MAX_BYTES)
-      ok = 0;
-  }
   free(stored_id);
   free(title);
   free(line);
   int history_complete = 1;
   size_t history_length = 0, history_capacity = 0;
-  int image_complete = 1, issues_complete = 1, issues_started = session->issues_json != NULL;
+  int image_complete = 1;
+  /* Legacy completion-review rows are skipped together with the attachment
+   * rows that followed them, so those rows cannot attach to an earlier turn. */
+  int skipping_legacy_message = 0;
   while (ok) {
     line = read_line(f, &line_status);
     if (line_status == SESSION_LINE_EOF) {
-      if (!image_complete || !issues_complete || !history_complete)
+      if (!image_complete || !history_complete)
         ok = 0;
       break;
     }
@@ -785,11 +754,16 @@ int session_load(const char *id, Session *session) {
       break;
     }
     char *type = json_field_string(line, "type");
+    if (type && strcmp(type, "model_history_chunk") == 0 && skipping_legacy_message) {
+      free(type);
+      free(line);
+      continue;
+    }
     if (type && strcmp(type, "model_history_chunk") == 0) {
       SessionMessage *message = session->message_count ? &session->messages[session->message_count-1] : NULL;
       char *chunk = json_field_string(line, "data");
       long long final = json_field_integer(line, "final", -1);
-      ok = image_complete && issues_complete && message &&
+      ok = image_complete && message &&
           message->role == SESSION_ROLE_ASSISTANT && chunk && chunk[0] &&
           (final == 0 || final == 1) && !(history_complete && message->model_history_json);
       if (ok && history_length + strlen(chunk) > SESSION_HISTORY_MAX_BYTES) ok = 0;
@@ -800,28 +774,11 @@ int session_load(const char *id, Session *session) {
       continue;
     }
     if (!history_complete) { free(type); free(line); ok = 0; break; }
+    /* Obsolete issues_chunk rows from earlier builds are skipped. */
     if (type && strcmp(type, "issues_chunk") == 0) {
-      char *chunk = json_field_string(line, "issues_json");
-      long long final = json_field_integer(line, "final", -1);
-      size_t old = session->issues_json ? strlen(session->issues_json) : 0;
-      size_t added = chunk ? strlen(chunk) : 0;
-      ok = image_complete && session->message_count == 0 &&
-           !(issues_started && issues_complete) && added > 0 &&
-           added <= SESSION_ISSUES_MAX_BYTES && old <= SIZE_MAX - added - 1 &&
-           (final == 0 || final == 1);
-      char *grown = ok ? realloc(session->issues_json, old + added + 1) : NULL;
-      if (!grown) ok = 0;
-      if (ok) {
-        session->issues_json = grown;
-        memcpy(grown + old, chunk, added + 1);
-        issues_started = 1;
-        issues_complete = final == 1;
-      }
-      free(chunk); free(type); free(line);
+      free(type);
+      free(line);
       continue;
-    }
-    if (!issues_complete) {
-      free(type); free(line); ok = 0; break;
     }
     if (type && strcmp(type, "usage") == 0) {
       const char *fields[] = {"prompt_tokens", "completion_tokens",
@@ -842,6 +799,11 @@ int session_load(const char *id, Session *session) {
       free(line);
       continue;
     }
+    if (type && strcmp(type, "shell_output") == 0 && skipping_legacy_message) {
+      free(type);
+      free(line);
+      continue;
+    }
     if (type && strcmp(type, "shell_output") == 0) {
       long long start = json_field_integer(line, "start", -1);
       long long end = json_field_integer(line, "end", -1);
@@ -851,6 +813,11 @@ int session_load(const char *id, Session *session) {
            (unsigned long long)end <= strlen(message->text) &&
            shell_output_add(&message->shell_output, message->text,
                             (size_t)start, (size_t)end);
+      free(type);
+      free(line);
+      continue;
+    }
+    if (type && strcmp(type, "image") == 0 && skipping_legacy_message) {
       free(type);
       free(line);
       continue;
@@ -888,9 +855,13 @@ int session_load(const char *id, Session *session) {
     char *role = json_field_string(line, "role");
     char *text = json_field_string(line, "text");
     char *raw = json_field_string(line, "raw_text");
+    if (role && strcmp(role, "review") == 0) {
+      free(role); free(text); free(raw); free(line);
+      skipping_legacy_message = 1;
+      continue;
+    }
     if (!role || !text || !raw ||
-        (strcmp(role, "user") != 0 && strcmp(role, "assistant") != 0 &&
-         strcmp(role, "review") != 0) ||
+        (strcmp(role, "user") != 0 && strcmp(role, "assistant") != 0) ||
         session->message_count >= SESSION_MAX_MESSAGES) {
       free(role); free(text); free(raw); free(line); ok = 0; break;
     }
@@ -904,11 +875,11 @@ int session_load(const char *id, Session *session) {
     SessionMessage *message = &session->messages[session->message_count++];
     memset(message, 0, sizeof(*message));
     message->role = strcmp(role, "user") == 0 ? SESSION_ROLE_USER :
-                    strcmp(role, "review") == 0 ? SESSION_ROLE_REVIEW :
-                                                 SESSION_ROLE_ASSISTANT;
+                                                SESSION_ROLE_ASSISTANT;
     message->text = text;
     message->raw_text = raw;
     history_length = history_capacity = 0;
+    skipping_legacy_message = 0;
     free(role);
     free(line);
   }

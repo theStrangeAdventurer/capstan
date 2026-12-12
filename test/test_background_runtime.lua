@@ -113,6 +113,14 @@ assert(not second_done)
 agent_background_poll()
 assert(second_done and native_dir == '/other')
 cancel_second()
+-- Background depth-0 runs (session titles) must not claim root pending:
+-- agent_is_running() would stay true and block queued-input dispatch until
+-- the background model call finished.
+_G.agent_root_pending = false
+_G.agent_cancel_root = nil
+runtime.run({background = true, tools = {}}, {})
+assert(not _G.agent_root_pending, 'background run claimed root pending')
+_G.agent_cancel_root = nil
 -- A foreground processes-wait tool explicitly yields to child tools. Ordinary
 -- modal polling must not do so, even inside a child reached through that yield.
 runtime.shutdown_background()
@@ -167,7 +175,7 @@ inside_tool = function()
     end
 end
 runtime.run({tools = {}, process_owner = 'parent-owner', update_status = false,
-    update_usage = false, completion_review = false}, {on_text = noop})
+    update_usage = false}, {on_text = noop})
 tool_reply(#requests)
 assert(native_owner == 'ambient-owner')
 assert(child_done and modal_tools == 1)
@@ -254,7 +262,7 @@ tool_reply(monitor_request)
 assert(not monitor_done and native_owner == 'ambient-owner' and native_dir == '/other')
 local foreground_done = false
 runtime.run({tools = {}, process_owner = 'foreground-owner', update_status = false,
-    update_usage = false, completion_review = false}, {on_text = noop,
+    update_usage = false}, {on_text = noop,
     on_done = function() foreground_done = true end})
 delta(#requests, {content = 'foreground response'})
 requests[#requests].callback(nil, true)
@@ -332,26 +340,4 @@ assert(runtime.run({background = true, tools = {}}, {}))
 assert(requests[#requests].body.messages[1].content:find('Load external ponytail/SKILL.md', 1, true))
 runtime.shutdown_background()
 capstan.config.agent = nil
--- Verify the runtime adapter, independently of the controller/scheduler test.
-local review = require('agent.completion_review')
-local original_new = review.new
-local tool_runtime = package.loaded['agent.tools']
-local original_completion_tool = tool_runtime.completion_tool
-local review_context
-tool_runtime.completion_tool = function()
-    return {type = 'function', ['function'] = {name = 'request_completion', parameters = {}}}
-end
-review.new = function(_, ctx)
-    review_context = ctx
-    return {dispose = noop, poll = noop, consume = function() return true end}
-end
-for _, inherit in ipairs({false, true, 'default'}) do
-    local opts = {background = true, tools = {}, completion_review = true}
-    if inherit ~= 'default' then opts.inherit_system_prompt_append = inherit end
-    assert(runtime.run(opts, {}))
-    assert(review_context.inherit_system_prompt_append == opts.inherit_system_prompt_append)
-    runtime.shutdown_background()
-end
-review.new = original_new
-tool_runtime.completion_tool = original_completion_tool
 print('background runtime tests passed')

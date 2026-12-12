@@ -318,10 +318,7 @@ local function finish_group(g)
     local ok, ctx = pcall(hooks.run, "after_subagents", {
         args = g.args, ok = output.ok, result = copy(output), run = g.ctx,
     })
-    if g.reviewer then
-        -- Internal verdicts are a protocol; plugin result rewriting cannot forge acceptance.
-        if not ok then output.ok=false; output.error=safe_subagent_error(ctx) end
-    elseif ok and type(ctx) == "table" and type(ctx.result) == "table" then
+    if ok and type(ctx) == "table" and type(ctx.result) == "table" then
         -- Hooks may amend task findings, but cannot bypass registry/output bounds.
         local hooked = ctx.result
         output.ok = hooked.ok == true
@@ -459,20 +456,6 @@ local function start_one(g, s)
         publish(g, s)
     end
     local child_tools = filter_tools(g.ctx.tools, s.task.tools)
-    if g.reviewer then
-        -- Reviewer-only schema; never mutate the parent/live file_read contract.
-        child_tools=copy(child_tools)
-        for _,tool in ipairs(child_tools) do
-            if tool['function'].name=='file_read' then
-                tool['function'].description='Read immutable snapshot files. Batch paths must omit offset and limit. For paging use one path, offset=0, limit=48000, then follow next_offset to EOF. Argument/size errors allow retry; finish every file in an oversized batch.'
-                tool['function'].parameters={type='object',properties={
-                    path={type='string'}, paths={type='array',items={type='string'},minItems=1},
-                    offset={type='integer',minimum=0,description='Byte offset; only with one file.'},
-                    limit={type='integer',minimum=4,maximum=48000,description='Page bytes; only with one file.'},
-                },additionalProperties=false}
-            end
-        end
-    end
     local model = subagent_model(s.task, g.models, g.default_model)
     logging.runtime_log("subagents", string.format("start index=%d id=%s attempt=%d/%d provider=%s model=%s prompt=%s",
         s.index, r.id, s.attempt, g.attempts, tostring(g.ctx.provider_name or ""), tostring(model or ""), logging.compact(subagent_prompt(g.args, s.task), 300)))
@@ -493,8 +476,6 @@ local function start_one(g, s)
         system_prompt = g.ctx.system_prompt, process_owner = g.ctx.process_owner,
         inherit_system_prompt_append = g.ctx.inherit_system_prompt_append,
         tools = child_tools, silent_tools = true, update_status = false, update_usage = false,
-        reviewer = g.reviewer,
-        review_budget = g.reviewer and g.reviewer.budget,
         permission_scope = g.ctx.permission_scope, mcp_scope = g.ctx.mcp_scope,
         is_cancelled = function() return s.done or is_cancelled(g, s) end,
     }, {
@@ -613,7 +594,6 @@ local function run(args, run_ctx, internal)
         active = 0, states = {}, results = {}, started_at = now_ms(), status = "queued",
         telemetry_parent = internal and internal.telemetry_parent or (not background and run_ctx.telemetry_tool or nil),
         lifetime = internal and internal.is_cancelled,
-        reviewer = internal and internal.reviewer,
         notify = not internal or internal.notify == true}
     if background then
         -- Model metadata lookup may use blocking HTTP; never do it in launch.
@@ -635,9 +615,7 @@ local function run(args, run_ctx, internal)
         if background then g.id = register("subagent_group", "Subagents (" .. #args.tasks .. ")") end
         for i, task in ipairs(g.args.tasks) do
             local s = {index = i, task = task, status = "queued", attempt = 0, generation = 0,
-                -- Internal review inherits the resolved orchestrator budget,
-                -- not the public subagent default/cap. Other limits still apply.
-                max_turns = g.reviewer and task.max_turns or subagent_max_turns(task),
+                max_turns = subagent_max_turns(task),
                 result = make_subagent_result(task, i, g.started_at)}
             sanitize_subagent_result(s.result, g.limit)
             if background then s.native_id = register("subagent", task_label(task)) end

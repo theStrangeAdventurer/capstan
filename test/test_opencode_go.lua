@@ -55,7 +55,7 @@ http.cancel = noop
 local runtime = require('agent.runtime')
 local function run(opts)
     opts = opts or {}
-    opts.tools, opts.completion_review = {}, false
+    opts.tools = {}
     assert(runtime.run(opts, {on_text = noop}))
     return requests[#requests]
 end

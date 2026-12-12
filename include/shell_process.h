@@ -9,7 +9,9 @@ typedef struct {
   int exit_code;
   int timed_out;
   int truncated;
+  int cancelled;
   char *stdout_text;
+  size_t stdout_size;
   char *stderr_text;
 } ShellProcessResult;
 

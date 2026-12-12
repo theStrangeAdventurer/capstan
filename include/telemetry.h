@@ -62,7 +62,7 @@
  * Runtime model/tool duration_ms is computed once for native and legacy observers;
  * native span envelope timestamps retain their own lifecycle boundary.
  * Names: agent.run, agent.model, agent.tool, run, model, tool, subagent,
- * compaction, title, completion_review;
+ * compaction, title;
  * other names become operation. IDs are lowercase hex. Parent IDs must be
  * nonzero hex. Context fields never control internally retained timestamps.
  * Denied/invalid calls do not raise argument errors; disabled sinks do not

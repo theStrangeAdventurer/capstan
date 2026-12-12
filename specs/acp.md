@@ -203,18 +203,7 @@ cannot answer a server-initiated request.
   updates.
 - Runtime callback changes are exercised by the existing Lua/tool test suite.
 
-## Completion review
-
-ACP uses the same opt-in [completion gate](completion-review.md) as TUI/CLI.
-The parent prompt remains pending through review and repairs; reviewer output
-is internal rather than streamed as parent text. Completion waits for runtime
-finalization, not merely the end of a provider stream. Only the explicit
-`review` status launches review; `ready`, `question`, `blocked` and unstructured
-terminal text complete without review.
-Cancellation is scoped to the root and its owned reviewer, not unrelated groups.
-Issues remain session-local; active-review restoration is not supported.
-
-### Cancellation history checkpoint
+## Cancellation history checkpoint
 
 `session/cancel` and active `session/close` call runtime cancellation before
 persisting the assistant history. The synchronous runtime checkpoint includes

@@ -474,7 +474,7 @@ static int l_start(lua_State *L) {
     lua_pop(L,2);
   }
   if ((!parent && !random_id(s->trace,16)) || !random_id(s->span,8)) { lua_pushnil(L); return 1; }
-  const char *names[] = {"agent.run","agent.model","agent.tool","run","model","tool","subagent","compaction","title","completion_review",NULL};
+  const char *names[] = {"agent.run","agent.model","agent.tool","run","model","tool","subagent","compaction","title",NULL};
   strcpy(s->name,"operation");
   size_t n=0; const char *name = lua_type(L,1)==LUA_TSTRING ? lua_tolstring(L,1,&n) : NULL;
   for (int i=0;name && names[i];i++) if (strlen(names[i])==n && !memcmp(name,names[i],n)) strcpy(s->name,names[i]);

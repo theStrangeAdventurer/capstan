@@ -14,6 +14,7 @@ extern volatile sig_atomic_t g_tui_exit_signal;
 #define TUI_KEY_TASKS_EXPAND   0x2002
 #define TUI_KEY_TASKS_PREV     0x2003
 #define TUI_KEY_TASKS_NEXT     0x2004
+#define TUI_KEY_SHIFT_ENTER    0x2005
 #define TUI_KEY_CTRL_U     0x15
 #define TUI_KEY_CTRL_V     0x16
 #define TUI_KEY_CTRL_W     0x17
@@ -58,6 +59,8 @@ int tui_handle_input_shortcut(int ch);
 int tui_handle_reasoning_shortcut(int ch);
 int tui_focus_input_at_point(int rows, int cols, int y, int x);
 void tui_pump_blocking(void);
+/* Registered by main so a key read inside the pump can still stop the run. */
+void tui_set_interrupt_handler(void (*handler)(void));
 int tui_handle_process_input(int ch);
 int tui_submit_process_command(void);
 int tui_handle_paste(int ch);

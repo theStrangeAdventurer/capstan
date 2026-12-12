@@ -12,7 +12,7 @@ local function api()
 end
 
 local purposes = {agent = true, subagent = true, compaction = true,
-    title = true, completion_review = true, empty_response_retry = true}
+    title = true, empty_response_retry = true}
 function M.purpose(value)
     return purposes[value] and value or "agent"
 end
@@ -82,7 +82,8 @@ function M.tool_attributes(name, args, attributes)
         if type(args.command) == "string" then attributes["shell.command"] = args.command end
     else
         local targets = {file_read = "path", file_edit = "path", file_write = "path",
-            fetch = "url", wiki_read = "path", wiki_write = "path", wiki_source_read = "path"}
+            grep = "path", fetch = "url", wiki_read = "path", wiki_write = "path",
+            wiki_source_read = "path"}
         local key = targets[name]
         if key and type(args[key]) == "string" then attributes["tool.target"] = args[key] end
     end

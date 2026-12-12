@@ -84,6 +84,8 @@ int main(void) {
       "tools.process_scope(nil); local c = tools.shell('true', 2); assert(c.exit == 0)");
   assert(process_manager_at(process_manager_count() - 1, &s));
   assert(!strcmp(s.owner, "manual-session"));
+  run("local result = tools.exec({'printf', 'one\\\\000two'}, 2); "
+      "assert(result.exit == 0 and result.stdout == 'one\\0two')");
   run("tools.process_scope('session-a'); "
       "local id = tools.background_register{owner='session-a',kind='subagent',label='worker',workdir='.'}; "
       "local s = tools.processes('get',id); assert(s.kind == 'subagent' and s.status == 'queued'); "

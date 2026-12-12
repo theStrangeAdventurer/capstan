@@ -75,13 +75,12 @@ remains possible, but the picker does not invent catalog entries from defaults.
 keys. It checks defaults, overrides, unknown context, request headers, captured
 session continuity after a UI session switch, auxiliary/background/child runs,
 and absence of Go headers on existing providers. Regression coverage also checks
-background reviewer-shaped runs and multiple model families: the header must not
-be gated by the selected model. Completion review passes its original process
-owner through the same subagent/runtime path.
+background runs and multiple model families: the header must not
+be gated by the selected model.
 
 See [DeepSeek Harness discussion #5495](https://github.com/deepseek-ai/deepseek-harness/discussions/5495):
 Go requires a stable per-conversation `x-opencode-session`, not a fixed global
-value; auxiliary review calls are a documented failure path when session identity
+value; auxiliary calls are a documented failure path when session identity
 is omitted. The built-in `opencode_go` adapter adds it; other providers do not
 receive this provider-specific header automatically.
 

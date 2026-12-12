@@ -17,6 +17,7 @@
 #include "log.h"
 #include "telemetry.h"
 #include "popup.h"
+#include "process_manager.h"
 #include "tui.h"
 
 typedef struct {
@@ -259,7 +260,14 @@ static CURLcode http_sync_wait(lua_State *L, CURL *easy) {
   g_sync_easy = easy;
   g_sync_result = CURLE_FAILED_INIT;
   int still_running = 1;
+  int foreground = !process_manager_task()[0];
   while (still_running) {
+    if (foreground && process_manager_stop_requested()) {
+      curl_multi_remove_handle(multi_handle, easy);
+      g_sync_active = 0;
+      g_sync_easy = NULL;
+      return CURLE_ABORTED_BY_CALLBACK;
+    }
     perform_transfers(&still_running);
     if (still_running)
       http_wait_frame();
@@ -357,6 +365,20 @@ static lua_State *http_callback_state(lua_State *L) {
   lua_State *main = lua_tothread(L, -1);
   lua_pop(L, 1);
   return main;
+}
+
+/* libcurl progress hook: returning nonzero aborts the transfer mid-flight, so
+ * Esc ends a long response instead of waiting for the next chunk. */
+static int stream_progress_cb(void *userdata, curl_off_t dltotal,
+                              curl_off_t dlnow, curl_off_t ultotal,
+                              curl_off_t ulnow) {
+  StreamCtx *ctx = userdata;
+  (void)dltotal;
+  (void)dlnow;
+  (void)ultotal;
+  (void)ulnow;
+  return ctx && (ctx->cancel_requested ||
+                 (!ctx->background && process_manager_stop_requested()));
 }
 
 /* Streaming callback: forwards raw bytes to the Lua handler immediately. */
@@ -544,6 +566,9 @@ static int http_post_async(lua_State *L, int response_mode) {
     curl_easy_setopt(easy, CURLOPT_HTTPHEADER, headers);
   }
 
+  curl_easy_setopt(easy, CURLOPT_NOPROGRESS, 0L);
+  curl_easy_setopt(easy, CURLOPT_XFERINFOFUNCTION, stream_progress_cb);
+  curl_easy_setopt(easy, CURLOPT_XFERINFODATA, ctx);
   curl_easy_setopt(easy, CURLOPT_WRITEFUNCTION, stream_write_cb);
   curl_easy_setopt(easy, CURLOPT_WRITEDATA, ctx);
   curl_easy_setopt(easy, CURLOPT_HEADERFUNCTION, write_cb);

@@ -17,6 +17,9 @@ run.
   queue is full.
 - Queued messages are not added to conversation history until the active run
   finishes.
+- Background depth-0 runs (session title generation) never claim the
+  interactive root slot (`agent_root_pending`), so a finished turn flushes the
+  queue immediately instead of waiting for the background model call.
 - When the run finishes, all queued messages are added as separate consecutive
   user messages, followed by one assistant placeholder and one agent run.
 - Messages entered while that batch runs form the next queue.

@@ -9,6 +9,7 @@
 #include "log.h"
 #include "plugins.h"
 #include "popup.h"
+#include "process_manager.h"
 #include "scroll.h"
 #include "session_manager.h"
 #include "submission_queue.h"
@@ -478,6 +479,9 @@ void dispatch_submit(void) {
     return;
   }
 
+  /* An enqueue or an empty Enter must not reset a running turn's stop request.
+   * Clear it only when actually accepting a new foreground submission. */
+  process_manager_clear_stop_request();
   if (submitted[0])
     input_history_add(submitted);
   InputImage *images = input_take_images(&image_count);

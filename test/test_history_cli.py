@@ -35,7 +35,7 @@ with tempfile.TemporaryDirectory(prefix='capstan-history-') as directory:
     threading.Thread(target=server.serve_forever, daemon=True).start()
     (config / 'config.lua').write_text('''return {provider='fixture', providers={fixture={
         endpoint='http://127.0.0.1:%d/chat', model='fixture', context_limit=100000}},
-        agent={completion_review=false, max_stream_retries=0}}''' % server.server_port)
+        agent={max_stream_retries=0}}''' % server.server_port)
     env = dict(os.environ, HOME=directory, XDG_CONFIG_HOME=str(root / '.config'), XDG_STATE_HOME=str(root / '.state'))
     for prompt in ('inspect', 'continue'):
         run = subprocess.run([binary, 'run', '--session-id', 'history', '--prompt', prompt,
@@ -48,7 +48,7 @@ with tempfile.TemporaryDirectory(prefix='capstan-history-') as directory:
             chunk, = (record for record in records if record.get('type') == 'model_history_chunk')
             history = json.loads(chunk['data'])
             history[0]['tool_calls'].append({'id': 'interrupted', 'type': 'function',
-                'function': {'name': 'request_completion', 'arguments': '{"text":"bad "quote""}'}})
+                'function': {'name': 'shell', 'arguments': '{"text":"bad "quote""}'}})
             chunk['data'] = json.dumps(history)
             session.write_text(''.join(json.dumps(record) + '\n' for record in records))
     assert len(requests) == 3, len(requests)

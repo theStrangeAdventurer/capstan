@@ -358,7 +358,7 @@ Read through the terminal event. EOF, `[DONE]`, text output, HTTP 200 or a compl
 looking tool item alone is insufficient. `response.failed`, `response.incomplete`,
 explicit error events, malformed required events, cancellation, timeout and
 interrupted streams produce distinct failure results. Do not run partial tool
-calls or finalize completion review on failed output. Handle completion exactly
+calls on failed output. Handle completion exactly
 once; contradictory terminal events are protocol errors.
 
 Assistant message `phase` (`commentary` or `final_answer`) is preserved by the

@@ -8,9 +8,11 @@ Set Theme "Dracula"
 Set Framerate 20
 Set PlaybackSpeed 0.7
 
-Type "capstan --session-id dracula-demo-v6"
+Hide
+Type "sh run-theme.sh dracula-demo-v7"
 Enter
-Sleep 3s
+Show
+Sleep 6s
 Type "Respond in English only. Show me who you are — in one sentence."
 Enter
-Sleep 16s
+Sleep 14s

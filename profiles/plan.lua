@@ -4,11 +4,11 @@ return {
     order = 30,
     reasoning_effort = "high",
     readonly = true,
-    completion_review = false,
     allowed_tools = {
         tasks = true,
         fetch = true,
         file_read = true,
+        grep = true,
         logs = true,
         processes = true,
         subagents = true,
