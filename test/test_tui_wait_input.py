@@ -380,6 +380,23 @@ return {id = "wait_pick_test", command = "/waitpick", history = false,
             until(lambda: b"\x1b[?2004h" in screen, "terminal startup")
             # Wait for initial rendering after plugin and session initialization.
             until(lambda: b"Shift+Tab" in screen, "initial screen")
+            if case == 'command_cursor':
+                send('/\t')
+                until(lambda: b'Find:' in screen, 'command search')
+                send('ж')
+                until(lambda: 'ж'.encode() in screen, 'query with no matches')
+                start = len(screen)
+                send('界')
+                # With the result list already empty, writing this character
+                # advances the terminal cursor to the correct cell by itself.
+                rendered = '界'.encode()
+                end = b'\x1b[?2026l'
+                until(lambda: end in bytes(screen[start:]).partition(rendered)[2],
+                      'completed frame with a wide query character')
+                tail = bytes(screen[start:]).partition(rendered)[2].partition(end)[0]
+                assert re.fullmatch(rb'(?:\x1b\([A-Z]|\x1b\[[0-9;?]*[mh])*', tail), tail
+                print('TUI command search: cursor follows the rendered query: ok')
+                return
             if case in ('shift_enter', 'shift_enter_wait'):
                 if case == 'shift_enter_wait':
                     send('delegate\r')
@@ -1163,7 +1180,7 @@ return {id = "wait_pick_test", command = "/waitpick", history = false,
 
 
 if __name__ == "__main__":
-    for scenario in ("shift_enter", "shift_enter_wait", "paste_blocks", "paste_blocks_wait", "assembly_input", "background_monitor", "palette", "palette_16", "session_copy", "tasks", "tasks_wait", "tasks_collapsed", "reasoning", "reasoning_wait", "workspace_footer", "workspace_footer_custom", "markdown", "queued", "handoff", "manual", "normal", "autocomplete", "autocomplete_busy",
+    for scenario in ("command_cursor", "shift_enter", "shift_enter_wait", "paste_blocks", "paste_blocks_wait", "assembly_input", "background_monitor", "palette", "palette_16", "session_copy", "tasks", "tasks_wait", "tasks_collapsed", "reasoning", "reasoning_wait", "workspace_footer", "workspace_footer_custom", "markdown", "queued", "handoff", "manual", "normal", "autocomplete", "autocomplete_busy",
                      "permit_handoff", "permit_new", "shell_multiline",
                      "shell", "shell_wait", "shell_manual", "file_image", "file_image_clear", "terminal_image",
                      "links", "links_path", "links_plain", "links_code", "links_code_url", "links_code_fenced_path", "terminal_image_scroll", "terminal_image_off",

@@ -36,8 +36,9 @@ results; `Enter` or `Tab` inserts the selected command into the main input.
 UTF-8 input (including Cyrillic) is assembled from terminal bytes before
 filtering; incomplete/invalid sequences are never published as query text.
 Backspace removes a complete code point. The 255-byte query limit never splits
-a character. Query display follows its tail, with character-based clipping and
-cursor placement; list labels and titles also avoid splitting UTF-8 characters.
+a character. Query display follows its tail with cell-aware clipping; the
+native terminal cursor sits immediately after the rendered query, just as in
+the main input. List labels and titles also avoid splitting UTF-8 characters.
 The existing finder owns ranking (no additional Unicode case-folding policy).
 Pure popup regressions cover split input, deletion, malformed sequences, buffer
 limits, and empty-result navigation. PTY checks should type Cyrillic into a

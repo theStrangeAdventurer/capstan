@@ -123,12 +123,14 @@ void popup_render(void) {
   }
 
   int item_y_offset = 1;
+  int query_cursor_x = 0;
   if (g_popup.filterable) {
     int text_w = popup_w - 10;
     if (text_w < 1)
       text_w = 1;
     int start = popup_text_clip(g_popup.query, text_w, 1, NULL);
     mvwprintw(win, 1, 2, "Find: %s", g_popup.query + start);
+    query_cursor_x = getcurx(win);
     item_y_offset = 2;
   }
 
@@ -165,12 +167,7 @@ void popup_render(void) {
   }
 
   if (g_popup.filterable) {
-    int width;
-    int limit = popup_w - 10;
-    if (limit < 1) limit = 1;
-    popup_text_clip(g_popup.query, limit, 1, &width);
-    int x = 7 + width;
-    wmove(win, 1, x);
+    wmove(win, 1, query_cursor_x);
   } else {
     wmove(win, 1 + (g_popup.cursor - g_popup.scroll),
           g_popup.multi ? 4 : 2);
