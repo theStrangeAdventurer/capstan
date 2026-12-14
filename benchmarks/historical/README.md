@@ -1,5 +1,17 @@
 # Historical benchmark artifacts
 
+Index of preserved benchmark evidence. The main `README.md` links only to the
+latest report; drill into older runs here.
+
+## Aider Polyglot agent comparisons
+
+| Date | Report | Model | Score (Capstan / OpenCode) |
+|------|--------|-------|----------------------------|
+| 2026-12-15 | [polyglot-openrouter-v4.1-flash-20261215](polyglot-openrouter-v4.1-flash-20261215/README.md) | DeepSeek V4.1 Flash (OpenRouter, medium) | 36/36 / 36/36 |
+| 2026-08-28 | [polyglot-openrouter-20260828](polyglot-openrouter-20260828/README.md) | DeepSeek V4 Pro (OpenRouter, medium) | 24/24 / 23/24 |
+| 2026-08-29 | `polyglot-direct-prompt-20260829/` | direct DeepSeek (exploratory, dirty worktree) | see its README |
+| 2026-07-31 | `polyglot-mini-v2-20260731/results.json` | Promptfoo export, 72 attempts | see CSV one level up |
+
 This directory preserves the machine-readable evidence behind the public
 2026-06-28 runtime-footprint and 2026-07-31 Aider Polyglot reports.
 

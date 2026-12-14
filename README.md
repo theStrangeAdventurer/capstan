@@ -25,8 +25,7 @@ faster** (665s vs 846s). Both agents used DeepSeek V4.1 Flash with medium
 reasoning through OpenRouter across the same 12 tasks, repeated three times.
 
 [See the full run report and per-task breakdown.](benchmarks/historical/polyglot-openrouter-v4.1-flash-20261215/README.md)
-An earlier DeepSeek V4 Pro comparison ([24/24 vs 23/24](benchmarks/historical/polyglot-openrouter-20260828/README.md))
-remains available.
+[Older benchmark reports.](benchmarks/historical/README.md)
 The [published benchmark report](benchmarks/REPORT.md) and reproducible harness
 remain available separately. Results are workload-, provider-, model-, and
 machine-specific.
