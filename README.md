@@ -17,14 +17,16 @@ without rebuilding the core.
 
 ## Competitive results, dramatically lower local overhead
 
-In the latest Aider Polyglot comparison, Capstan passed **24/24** and OpenCode
-passed **23/24** upstream test runs. Capstan used about **4.6× less aggregate
-local CPU** and **~20× less peak main-process RSS** (59 MiB vs 1177 MiB), while
-completing the aggregate agent wall time **~23% faster** (1582s vs 2048s). Both
-agents used DeepSeek V4 Pro with medium reasoning through OpenRouter across the
-same 12 tasks, repeated twice.
+In the latest Aider Polyglot comparison, Capstan and OpenCode both passed
+**36/36** upstream test runs across three repetitions each. Capstan used about
+**3.3× less aggregate local CPU** and **~62× less peak main-process RSS**
+(52 MiB vs 3215 MiB), while completing the aggregate agent wall time **~21%
+faster** (665s vs 846s). Both agents used DeepSeek V4.1 Flash with medium
+reasoning through OpenRouter across the same 12 tasks, repeated three times.
 
-[See the full run report and per-task breakdown.](benchmarks/historical/polyglot-openrouter-20260828/README.md)
+[See the full run report and per-task breakdown.](benchmarks/historical/polyglot-openrouter-v4.1-flash-20261215/README.md)
+An earlier DeepSeek V4 Pro comparison ([24/24 vs 23/24](benchmarks/historical/polyglot-openrouter-20260828/README.md))
+remains available.
 The [published benchmark report](benchmarks/REPORT.md) and reproducible harness
 remain available separately. Results are workload-, provider-, model-, and
 machine-specific.
@@ -228,27 +230,28 @@ tool-provided images.
 
 ## Benchmark: Capstan vs OpenCode
 
-The latest Aider Polyglot comparison used DeepSeek V4 Pro, medium reasoning,
-OpenRouter, public prompts, upstream tests, and a 240-second timeout for both
-agents across 12 tasks, repeated twice.
+The latest Aider Polyglot comparison used DeepSeek V4.1 Flash, medium
+reasoning, OpenRouter, public prompts, upstream tests, and a 240-second
+timeout for both agents across 12 tasks, repeated three times.
 
 | Metric | Capstan | OpenCode |
 |---|---:|---:|
-| Upstream tests passed | **24/24 (100%)** | 23/24 (95.8%) |
-| Total agent wall time | **1582.1s** | 2047.9s |
-| Median agent wall time | **46.7s** | 55.2s |
-| p95 agent wall time | **132.7s** | 237.5s |
-| Total local CPU time | **61.6s** | 286.4s |
-| Peak main-process RSS | **59.0 MiB** | 1177.3 MiB |
+| Upstream tests passed | **36/36 (100%)** | 36/36 (100%) |
+| Total agent wall time | **665.5s** | 845.8s |
+| Median agent wall time | **15.6s** | 16.8s |
+| Total local CPU time | **129.1s** | 430.6s |
+| Peak main-process RSS | **52.2 MiB** | 3215.3 MiB |
 
-On this workload, Capstan used **78.5% less aggregate local CPU** and about
-**~20× less peak main-process RSS**, while completing the aggregate agent wall
-time **22.7% faster**. OpenCode's only failure was `python/pov` hitting the
-240-second agent timeout in the second run. The harness samples only the primary
-agent PID every 50 ms, excluding child compilers, test runners, and tool
-processes. Wall time covers agent activity excluding harness bookkeeping.
+On this workload, Capstan used ~70% less aggregate local CPU and about
+**~62× less peak main-process RSS**, while completing the aggregate agent wall
+time **21% faster**. Both agents solved every task in every run. OpenCode's
+aggregate wall time is inflated by a cold-start outlier on `cpp/clock` in the
+first run (101.2s); excluding it, wall times are near parity. The harness
+samples only the primary agent PID every 50 ms, excluding child compilers,
+test runners, and tool processes. Wall time covers agent activity excluding
+harness bookkeeping.
 
-See the [run report and per-task breakdown](benchmarks/historical/polyglot-openrouter-20260828/README.md),
+See the [run report and per-task breakdown](benchmarks/historical/polyglot-openrouter-v4.1-flash-20261215/README.md),
 the [published benchmark report](benchmarks/REPORT.md), and the
 [reproducible harness](benchmarks/README.md). Results are workload-, provider-,
 model-, and machine-specific.

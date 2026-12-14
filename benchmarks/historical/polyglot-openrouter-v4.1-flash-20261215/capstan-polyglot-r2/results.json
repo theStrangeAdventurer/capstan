@@ -1,0 +1,1646 @@
+[
+  {
+    "attempt": {
+      "attempt_id": "6b3b6676b9324e3daac5b39180452403",
+      "session_id": null,
+      "identity_transport": "harness_only",
+      "config_id": "348ad2bea0af8d234bb6595c7d3299c85697d5dc96d74e4a49d7c9e43c2e3c36",
+      "harness_sha256": "4b18dace9109376158aee2c5804a90999ff63b63afa969efb3b4c7b5d543f4e4",
+      "task": "cpp/clock",
+      "comparison_id": "deepseek-v4.1-flash-openrouter",
+      "replicate_id": "r2"
+    },
+    "task": "cpp/clock",
+    "language": "cpp",
+    "status": "passed",
+    "seconds": 15.568,
+    "agent": {
+      "command": [
+        "/Users/alxd/narnia/capstan/build/capstan",
+        "run",
+        "--benchmark",
+        "--no-wiki",
+        "--provider",
+        "openrouter",
+        "--model",
+        "deepseek/deepseek-v4.1-flash",
+        "--profile",
+        "implement",
+        "--reasoning-effort",
+        "medium",
+        "--max-turns",
+        "40",
+        "--prompt-file",
+        "/private/tmp/capstan-polyglot-r2/tasks/cpp--clock/prompt.md",
+        "--workdir",
+        "/private/tmp/capstan-polyglot-r2/tasks/cpp--clock/clock",
+        "--workspace",
+        "/private/tmp/capstan-polyglot-r2/tasks/cpp--clock/clock",
+        "--json",
+        "--trace-file",
+        "/private/tmp/capstan-polyglot-r2/tasks/cpp--clock/agent-trace.jsonl"
+      ],
+      "return_code": 0,
+      "timed_out": false,
+      "seconds": 13.061,
+      "log": "/private/tmp/capstan-polyglot-r2/tasks/cpp--clock/agent.log",
+      "resources": {
+        "measurement": "primary_pid_sample_50ms",
+        "user_cpu_seconds": 2.3024,
+        "system_cpu_seconds": 0.4236,
+        "cpu_seconds": 2.726,
+        "max_rss_bytes": 23298048,
+        "max_rss_mib": 22.219,
+        "wait4_max_rss_bytes": 389136384,
+        "wait4_max_rss_mib": 371.109
+      },
+      "trace": "/private/tmp/capstan-polyglot-r2/tasks/cpp--clock/agent-trace.jsonl",
+      "telemetry": {
+        "status": "complete",
+        "complete": true,
+        "partial": false,
+        "source": "/private/tmp/capstan-polyglot-r2/tasks/cpp--clock/agent-trace.jsonl",
+        "observed_events": 22,
+        "run_id": "1797287060736-66633-860240204",
+        "correlation": {
+          "legacy_run_id": "1797287060736-66633-860240204"
+        },
+        "terminal": {
+          "ok": true,
+          "intended_exit_code": 0,
+          "failure_stage": "",
+          "turns": 5,
+          "duration_ms": 13016,
+          "timing": {
+            "process_duration_ms": 13016,
+            "startup_ms": 13,
+            "agent_wall_ms": 13003,
+            "agent_runtime_ms": 10215,
+            "session_save_ms": 0,
+            "post_agent_ms": 0,
+            "conservation_error_ms": 0
+          },
+          "counts": {
+            "model_requests": 5,
+            "tool_calls": 5
+          },
+          "breakdown": {
+            "model_ms": 7251,
+            "tool_ms": 2900,
+            "permission_wait_ms": 0,
+            "subagent_wait_ms": 0,
+            "unattributed_ms": 64,
+            "conservation_error_ms": 0
+          }
+        }
+      }
+    },
+    "tests": {
+      "passed": true,
+      "steps": [
+        {
+          "command": [
+            "cmake",
+            "-S",
+            ".",
+            "-B",
+            "build"
+          ],
+          "return_code": 0,
+          "timed_out": false,
+          "seconds": 0.274,
+          "log": "/private/tmp/capstan-polyglot-r2/tasks/cpp--clock/test-1.log",
+          "resources": {
+            "measurement": "primary_pid_sample_50ms",
+            "user_cpu_seconds": 0.1747,
+            "system_cpu_seconds": 0.1049,
+            "cpu_seconds": 0.2796,
+            "max_rss_bytes": 16318464,
+            "max_rss_mib": 15.562,
+            "wait4_max_rss_bytes": 37683200,
+            "wait4_max_rss_mib": 35.938
+          }
+        },
+        {
+          "command": [
+            "cmake",
+            "--build",
+            "build",
+            "-j2"
+          ],
+          "return_code": 0,
+          "timed_out": false,
+          "seconds": 2.175,
+          "log": "/private/tmp/capstan-polyglot-r2/tasks/cpp--clock/test-2.log",
+          "resources": {
+            "measurement": "primary_pid_sample_50ms",
+            "user_cpu_seconds": 1.8583,
+            "system_cpu_seconds": 0.1815,
+            "cpu_seconds": 2.0398,
+            "max_rss_bytes": 10960896,
+            "max_rss_mib": 10.453,
+            "wait4_max_rss_bytes": 388988928,
+            "wait4_max_rss_mib": 370.969
+          }
+        },
+        {
+          "command": [
+            "ctest",
+            "--test-dir",
+            "build",
+            "--output-on-failure"
+          ],
+          "return_code": 0,
+          "timed_out": false,
+          "seconds": 0.058,
+          "log": "/private/tmp/capstan-polyglot-r2/tasks/cpp--clock/test-3.log",
+          "resources": {
+            "measurement": "primary_pid_sample_50ms",
+            "user_cpu_seconds": 0.0041,
+            "system_cpu_seconds": 0.0085,
+            "cpu_seconds": 0.0126,
+            "max_rss_bytes": 376832,
+            "max_rss_mib": 0.359,
+            "wait4_max_rss_bytes": 11845632,
+            "wait4_max_rss_mib": 11.297
+          }
+        }
+      ],
+      "workdir": "/private/tmp/capstan-polyglot-r2/tasks/cpp--clock/score/clock"
+    }
+  },
+  {
+    "attempt": {
+      "attempt_id": "cc637ee42d994f5fb133e09dade3c397",
+      "session_id": null,
+      "identity_transport": "harness_only",
+      "config_id": "348ad2bea0af8d234bb6595c7d3299c85697d5dc96d74e4a49d7c9e43c2e3c36",
+      "harness_sha256": "4b18dace9109376158aee2c5804a90999ff63b63afa969efb3b4c7b5d543f4e4",
+      "task": "cpp/grade-school",
+      "comparison_id": "deepseek-v4.1-flash-openrouter",
+      "replicate_id": "r2"
+    },
+    "task": "cpp/grade-school",
+    "language": "cpp",
+    "status": "passed",
+    "seconds": 16.467,
+    "agent": {
+      "command": [
+        "/Users/alxd/narnia/capstan/build/capstan",
+        "run",
+        "--benchmark",
+        "--no-wiki",
+        "--provider",
+        "openrouter",
+        "--model",
+        "deepseek/deepseek-v4.1-flash",
+        "--profile",
+        "implement",
+        "--reasoning-effort",
+        "medium",
+        "--max-turns",
+        "40",
+        "--prompt-file",
+        "/private/tmp/capstan-polyglot-r2/tasks/cpp--grade-school/prompt.md",
+        "--workdir",
+        "/private/tmp/capstan-polyglot-r2/tasks/cpp--grade-school/grade-school",
+        "--workspace",
+        "/private/tmp/capstan-polyglot-r2/tasks/cpp--grade-school/grade-school",
+        "--json",
+        "--trace-file",
+        "/private/tmp/capstan-polyglot-r2/tasks/cpp--grade-school/agent-trace.jsonl"
+      ],
+      "return_code": 0,
+      "timed_out": false,
+      "seconds": 13.717,
+      "log": "/private/tmp/capstan-polyglot-r2/tasks/cpp--grade-school/agent.log",
+      "resources": {
+        "measurement": "primary_pid_sample_50ms",
+        "user_cpu_seconds": 2.1145,
+        "system_cpu_seconds": 0.2801,
+        "cpu_seconds": 2.3946,
+        "max_rss_bytes": 25083904,
+        "max_rss_mib": 23.922,
+        "wait4_max_rss_bytes": 306462720,
+        "wait4_max_rss_mib": 292.266
+      },
+      "trace": "/private/tmp/capstan-polyglot-r2/tasks/cpp--grade-school/agent-trace.jsonl",
+      "telemetry": {
+        "status": "complete",
+        "complete": true,
+        "partial": false,
+        "source": "/private/tmp/capstan-polyglot-r2/tasks/cpp--grade-school/agent-trace.jsonl",
+        "observed_events": 34,
+        "run_id": "1797287076311-67091-860255779",
+        "correlation": {
+          "legacy_run_id": "1797287076311-67091-860255779"
+        },
+        "terminal": {
+          "ok": true,
+          "intended_exit_code": 0,
+          "failure_stage": "",
+          "turns": 7,
+          "duration_ms": 13678,
+          "timing": {
+            "process_duration_ms": 13678,
+            "startup_ms": 12,
+            "agent_wall_ms": 13666,
+            "agent_runtime_ms": 12006,
+            "session_save_ms": 0,
+            "post_agent_ms": 0,
+            "conservation_error_ms": 0
+          },
+          "counts": {
+            "model_requests": 7,
+            "tool_calls": 9
+          },
+          "breakdown": {
+            "model_ms": 9501,
+            "tool_ms": 2413,
+            "permission_wait_ms": 0,
+            "subagent_wait_ms": 0,
+            "unattributed_ms": 92,
+            "conservation_error_ms": 0
+          }
+        }
+      }
+    },
+    "tests": {
+      "passed": true,
+      "steps": [
+        {
+          "command": [
+            "cmake",
+            "-S",
+            ".",
+            "-B",
+            "build"
+          ],
+          "return_code": 0,
+          "timed_out": false,
+          "seconds": 0.266,
+          "log": "/private/tmp/capstan-polyglot-r2/tasks/cpp--grade-school/test-1.log",
+          "resources": {
+            "measurement": "primary_pid_sample_50ms",
+            "user_cpu_seconds": 0.1757,
+            "system_cpu_seconds": 0.114,
+            "cpu_seconds": 0.2897,
+            "max_rss_bytes": 16482304,
+            "max_rss_mib": 15.719,
+            "wait4_max_rss_bytes": 37666816,
+            "wait4_max_rss_mib": 35.922
+          }
+        },
+        {
+          "command": [
+            "cmake",
+            "--build",
+            "build",
+            "-j2"
+          ],
+          "return_code": 0,
+          "timed_out": false,
+          "seconds": 2.427,
+          "log": "/private/tmp/capstan-polyglot-r2/tasks/cpp--grade-school/test-2.log",
+          "resources": {
+            "measurement": "primary_pid_sample_50ms",
+            "user_cpu_seconds": 2.1019,
+            "system_cpu_seconds": 0.2349,
+            "cpu_seconds": 2.3368,
+            "max_rss_bytes": 10928128,
+            "max_rss_mib": 10.422,
+            "wait4_max_rss_bytes": 389431296,
+            "wait4_max_rss_mib": 371.391
+          }
+        },
+        {
+          "command": [
+            "ctest",
+            "--test-dir",
+            "build",
+            "--output-on-failure"
+          ],
+          "return_code": 0,
+          "timed_out": false,
+          "seconds": 0.057,
+          "log": "/private/tmp/capstan-polyglot-r2/tasks/cpp--grade-school/test-3.log",
+          "resources": {
+            "measurement": "primary_pid_sample_50ms",
+            "user_cpu_seconds": 0.0036,
+            "system_cpu_seconds": 0.0033,
+            "cpu_seconds": 0.0069,
+            "max_rss_bytes": 327680,
+            "max_rss_mib": 0.312,
+            "wait4_max_rss_bytes": 11878400,
+            "wait4_max_rss_mib": 11.328
+          }
+        }
+      ],
+      "workdir": "/private/tmp/capstan-polyglot-r2/tasks/cpp--grade-school/score/grade-school"
+    }
+  },
+  {
+    "attempt": {
+      "attempt_id": "6dc5de5c59a24a8c82897c372200e031",
+      "session_id": null,
+      "identity_transport": "harness_only",
+      "config_id": "348ad2bea0af8d234bb6595c7d3299c85697d5dc96d74e4a49d7c9e43c2e3c36",
+      "harness_sha256": "4b18dace9109376158aee2c5804a90999ff63b63afa969efb3b4c7b5d543f4e4",
+      "task": "go/protein-translation",
+      "comparison_id": "deepseek-v4.1-flash-openrouter",
+      "replicate_id": "r2"
+    },
+    "task": "go/protein-translation",
+    "language": "go",
+    "status": "passed",
+    "seconds": 10.436,
+    "agent": {
+      "command": [
+        "/Users/alxd/narnia/capstan/build/capstan",
+        "run",
+        "--benchmark",
+        "--no-wiki",
+        "--provider",
+        "openrouter",
+        "--model",
+        "deepseek/deepseek-v4.1-flash",
+        "--profile",
+        "implement",
+        "--reasoning-effort",
+        "medium",
+        "--max-turns",
+        "40",
+        "--prompt-file",
+        "/private/tmp/capstan-polyglot-r2/tasks/go--protein-translation/prompt.md",
+        "--workdir",
+        "/private/tmp/capstan-polyglot-r2/tasks/go--protein-translation/protein-translation",
+        "--workspace",
+        "/private/tmp/capstan-polyglot-r2/tasks/go--protein-translation/protein-translation",
+        "--json",
+        "--trace-file",
+        "/private/tmp/capstan-polyglot-r2/tasks/go--protein-translation/agent-trace.jsonl"
+      ],
+      "return_code": 0,
+      "timed_out": false,
+      "seconds": 9.845,
+      "log": "/private/tmp/capstan-polyglot-r2/tasks/go--protein-translation/agent.log",
+      "resources": {
+        "measurement": "primary_pid_sample_50ms",
+        "user_cpu_seconds": 0.4482,
+        "system_cpu_seconds": 0.3155,
+        "cpu_seconds": 0.7638,
+        "max_rss_bytes": 40189952,
+        "max_rss_mib": 38.328,
+        "wait4_max_rss_bytes": 93552640,
+        "wait4_max_rss_mib": 89.219
+      },
+      "trace": "/private/tmp/capstan-polyglot-r2/tasks/go--protein-translation/agent-trace.jsonl",
+      "telemetry": {
+        "status": "complete",
+        "complete": true,
+        "partial": false,
+        "source": "/private/tmp/capstan-polyglot-r2/tasks/go--protein-translation/agent-trace.jsonl",
+        "observed_events": 20,
+        "run_id": "1797287092798-67385-860272266",
+        "correlation": {
+          "legacy_run_id": "1797287092798-67385-860272266"
+        },
+        "terminal": {
+          "ok": true,
+          "intended_exit_code": 0,
+          "failure_stage": "",
+          "turns": 5,
+          "duration_ms": 9781,
+          "timing": {
+            "process_duration_ms": 9781,
+            "startup_ms": 16,
+            "agent_wall_ms": 9765,
+            "agent_runtime_ms": 7832,
+            "session_save_ms": 0,
+            "post_agent_ms": 0,
+            "conservation_error_ms": 0
+          },
+          "counts": {
+            "model_requests": 5,
+            "tool_calls": 4
+          },
+          "breakdown": {
+            "model_ms": 6939,
+            "tool_ms": 828,
+            "permission_wait_ms": 0,
+            "subagent_wait_ms": 0,
+            "unattributed_ms": 65,
+            "conservation_error_ms": 0
+          }
+        }
+      }
+    },
+    "tests": {
+      "passed": true,
+      "steps": [
+        {
+          "command": [
+            "go",
+            "test",
+            "./..."
+          ],
+          "return_code": 0,
+          "timed_out": false,
+          "seconds": 0.591,
+          "log": "/private/tmp/capstan-polyglot-r2/tasks/go--protein-translation/test-1.log",
+          "resources": {
+            "measurement": "primary_pid_sample_50ms",
+            "user_cpu_seconds": 0.1625,
+            "system_cpu_seconds": 0.305,
+            "cpu_seconds": 0.4675,
+            "max_rss_bytes": 32980992,
+            "max_rss_mib": 31.453,
+            "wait4_max_rss_bytes": 93683712,
+            "wait4_max_rss_mib": 89.344
+          }
+        }
+      ],
+      "workdir": "/private/tmp/capstan-polyglot-r2/tasks/go--protein-translation/score/protein-translation"
+    }
+  },
+  {
+    "attempt": {
+      "attempt_id": "65fdc1a0a3644ca7add0beba6c796da6",
+      "session_id": null,
+      "identity_transport": "harness_only",
+      "config_id": "348ad2bea0af8d234bb6595c7d3299c85697d5dc96d74e4a49d7c9e43c2e3c36",
+      "harness_sha256": "4b18dace9109376158aee2c5804a90999ff63b63afa969efb3b4c7b5d543f4e4",
+      "task": "go/transpose",
+      "comparison_id": "deepseek-v4.1-flash-openrouter",
+      "replicate_id": "r2"
+    },
+    "task": "go/transpose",
+    "language": "go",
+    "status": "passed",
+    "seconds": 20.456,
+    "agent": {
+      "command": [
+        "/Users/alxd/narnia/capstan/build/capstan",
+        "run",
+        "--benchmark",
+        "--no-wiki",
+        "--provider",
+        "openrouter",
+        "--model",
+        "deepseek/deepseek-v4.1-flash",
+        "--profile",
+        "implement",
+        "--reasoning-effort",
+        "medium",
+        "--max-turns",
+        "40",
+        "--prompt-file",
+        "/private/tmp/capstan-polyglot-r2/tasks/go--transpose/prompt.md",
+        "--workdir",
+        "/private/tmp/capstan-polyglot-r2/tasks/go--transpose/transpose",
+        "--workspace",
+        "/private/tmp/capstan-polyglot-r2/tasks/go--transpose/transpose",
+        "--json",
+        "--trace-file",
+        "/private/tmp/capstan-polyglot-r2/tasks/go--transpose/agent-trace.jsonl"
+      ],
+      "return_code": 0,
+      "timed_out": false,
+      "seconds": 19.868,
+      "log": "/private/tmp/capstan-polyglot-r2/tasks/go--transpose/agent.log",
+      "resources": {
+        "measurement": "primary_pid_sample_50ms",
+        "user_cpu_seconds": 1.2223,
+        "system_cpu_seconds": 0.4013,
+        "cpu_seconds": 1.6236,
+        "max_rss_bytes": 41254912,
+        "max_rss_mib": 39.344,
+        "wait4_max_rss_bytes": 95502336,
+        "wait4_max_rss_mib": 91.078
+      },
+      "trace": "/private/tmp/capstan-polyglot-r2/tasks/go--transpose/agent-trace.jsonl",
+      "telemetry": {
+        "status": "complete",
+        "complete": true,
+        "partial": false,
+        "source": "/private/tmp/capstan-polyglot-r2/tasks/go--transpose/agent-trace.jsonl",
+        "observed_events": 20,
+        "run_id": "1797287103253-67472-860282721",
+        "correlation": {
+          "legacy_run_id": "1797287103253-67472-860282721"
+        },
+        "terminal": {
+          "ok": true,
+          "intended_exit_code": 0,
+          "failure_stage": "",
+          "turns": 5,
+          "duration_ms": 19826,
+          "timing": {
+            "process_duration_ms": 19826,
+            "startup_ms": 18,
+            "agent_wall_ms": 19808,
+            "agent_runtime_ms": 18624,
+            "session_save_ms": 0,
+            "post_agent_ms": 0,
+            "conservation_error_ms": 0
+          },
+          "counts": {
+            "model_requests": 5,
+            "tool_calls": 4
+          },
+          "breakdown": {
+            "model_ms": 17909,
+            "tool_ms": 647,
+            "permission_wait_ms": 0,
+            "subagent_wait_ms": 0,
+            "unattributed_ms": 68,
+            "conservation_error_ms": 0
+          }
+        }
+      }
+    },
+    "tests": {
+      "passed": true,
+      "steps": [
+        {
+          "command": [
+            "go",
+            "test",
+            "./..."
+          ],
+          "return_code": 0,
+          "timed_out": false,
+          "seconds": 0.588,
+          "log": "/private/tmp/capstan-polyglot-r2/tasks/go--transpose/test-1.log",
+          "resources": {
+            "measurement": "primary_pid_sample_50ms",
+            "user_cpu_seconds": 0.1635,
+            "system_cpu_seconds": 0.278,
+            "cpu_seconds": 0.4415,
+            "max_rss_bytes": 32899072,
+            "max_rss_mib": 31.375,
+            "wait4_max_rss_bytes": 94486528,
+            "wait4_max_rss_mib": 90.109
+          }
+        }
+      ],
+      "workdir": "/private/tmp/capstan-polyglot-r2/tasks/go--transpose/score/transpose"
+    }
+  },
+  {
+    "attempt": {
+      "attempt_id": "1e330cbd281f4621a8e3d5ef741c2801",
+      "session_id": null,
+      "identity_transport": "harness_only",
+      "config_id": "348ad2bea0af8d234bb6595c7d3299c85697d5dc96d74e4a49d7c9e43c2e3c36",
+      "harness_sha256": "4b18dace9109376158aee2c5804a90999ff63b63afa969efb3b4c7b5d543f4e4",
+      "task": "java/phone-number",
+      "comparison_id": "deepseek-v4.1-flash-openrouter",
+      "replicate_id": "r2"
+    },
+    "task": "java/phone-number",
+    "language": "java",
+    "status": "passed",
+    "seconds": 18.907,
+    "agent": {
+      "command": [
+        "/Users/alxd/narnia/capstan/build/capstan",
+        "run",
+        "--benchmark",
+        "--no-wiki",
+        "--provider",
+        "openrouter",
+        "--model",
+        "deepseek/deepseek-v4.1-flash",
+        "--profile",
+        "implement",
+        "--reasoning-effort",
+        "medium",
+        "--max-turns",
+        "40",
+        "--prompt-file",
+        "/private/tmp/capstan-polyglot-r2/tasks/java--phone-number/prompt.md",
+        "--workdir",
+        "/private/tmp/capstan-polyglot-r2/tasks/java--phone-number/phone-number",
+        "--workspace",
+        "/private/tmp/capstan-polyglot-r2/tasks/java--phone-number/phone-number",
+        "--json",
+        "--trace-file",
+        "/private/tmp/capstan-polyglot-r2/tasks/java--phone-number/agent-trace.jsonl"
+      ],
+      "return_code": 0,
+      "timed_out": false,
+      "seconds": 16.059,
+      "log": "/private/tmp/capstan-polyglot-r2/tasks/java--phone-number/agent.log",
+      "resources": {
+        "measurement": "primary_pid_sample_50ms",
+        "user_cpu_seconds": 1.2749,
+        "system_cpu_seconds": 0.1909,
+        "cpu_seconds": 1.4658,
+        "max_rss_bytes": 26476544,
+        "max_rss_mib": 25.25,
+        "wait4_max_rss_bytes": 103006208,
+        "wait4_max_rss_mib": 98.234
+      },
+      "trace": "/private/tmp/capstan-polyglot-r2/tasks/java--phone-number/agent-trace.jsonl",
+      "telemetry": {
+        "status": "complete",
+        "complete": true,
+        "partial": false,
+        "source": "/private/tmp/capstan-polyglot-r2/tasks/java--phone-number/agent-trace.jsonl",
+        "observed_events": 28,
+        "run_id": "1797287123722-67611-860303190",
+        "correlation": {
+          "legacy_run_id": "1797287123722-67611-860303190"
+        },
+        "terminal": {
+          "ok": true,
+          "intended_exit_code": 0,
+          "failure_stage": "",
+          "turns": 7,
+          "duration_ms": 16015,
+          "timing": {
+            "process_duration_ms": 16015,
+            "startup_ms": 16,
+            "agent_wall_ms": 15999,
+            "agent_runtime_ms": 13792,
+            "session_save_ms": 0,
+            "post_agent_ms": 0,
+            "conservation_error_ms": 0
+          },
+          "counts": {
+            "model_requests": 7,
+            "tool_calls": 6
+          },
+          "breakdown": {
+            "model_ms": 12359,
+            "tool_ms": 1338,
+            "permission_wait_ms": 0,
+            "subagent_wait_ms": 0,
+            "unattributed_ms": 95,
+            "conservation_error_ms": 0
+          }
+        }
+      }
+    },
+    "tests": {
+      "passed": true,
+      "steps": [
+        {
+          "command": [
+            "./gradlew",
+            "test",
+            "--no-daemon",
+            "--console",
+            "plain"
+          ],
+          "return_code": 0,
+          "timed_out": false,
+          "seconds": 2.848,
+          "log": "/private/tmp/capstan-polyglot-r2/tasks/java--phone-number/test-1.log",
+          "resources": {
+            "measurement": "primary_pid_sample_50ms",
+            "user_cpu_seconds": 0.439,
+            "system_cpu_seconds": 0.0532,
+            "cpu_seconds": 0.4922,
+            "max_rss_bytes": 108019712,
+            "max_rss_mib": 103.016,
+            "wait4_max_rss_bytes": 108052480,
+            "wait4_max_rss_mib": 103.047
+          }
+        }
+      ],
+      "workdir": "/private/tmp/capstan-polyglot-r2/tasks/java--phone-number/score/phone-number"
+    }
+  },
+  {
+    "attempt": {
+      "attempt_id": "976bb244e1d64e83a9e1057cf002e246",
+      "session_id": null,
+      "identity_transport": "harness_only",
+      "config_id": "348ad2bea0af8d234bb6595c7d3299c85697d5dc96d74e4a49d7c9e43c2e3c36",
+      "harness_sha256": "4b18dace9109376158aee2c5804a90999ff63b63afa969efb3b4c7b5d543f4e4",
+      "task": "java/series",
+      "comparison_id": "deepseek-v4.1-flash-openrouter",
+      "replicate_id": "r2"
+    },
+    "task": "java/series",
+    "language": "java",
+    "status": "passed",
+    "seconds": 15.905,
+    "agent": {
+      "command": [
+        "/Users/alxd/narnia/capstan/build/capstan",
+        "run",
+        "--benchmark",
+        "--no-wiki",
+        "--provider",
+        "openrouter",
+        "--model",
+        "deepseek/deepseek-v4.1-flash",
+        "--profile",
+        "implement",
+        "--reasoning-effort",
+        "medium",
+        "--max-turns",
+        "40",
+        "--prompt-file",
+        "/private/tmp/capstan-polyglot-r2/tasks/java--series/prompt.md",
+        "--workdir",
+        "/private/tmp/capstan-polyglot-r2/tasks/java--series/series",
+        "--workspace",
+        "/private/tmp/capstan-polyglot-r2/tasks/java--series/series",
+        "--json",
+        "--trace-file",
+        "/private/tmp/capstan-polyglot-r2/tasks/java--series/agent-trace.jsonl"
+      ],
+      "return_code": 0,
+      "timed_out": false,
+      "seconds": 13.245,
+      "log": "/private/tmp/capstan-polyglot-r2/tasks/java--series/agent.log",
+      "resources": {
+        "measurement": "primary_pid_sample_50ms",
+        "user_cpu_seconds": 1.2676,
+        "system_cpu_seconds": 0.1681,
+        "cpu_seconds": 1.4357,
+        "max_rss_bytes": 24477696,
+        "max_rss_mib": 23.344,
+        "wait4_max_rss_bytes": 104579072,
+        "wait4_max_rss_mib": 99.734
+      },
+      "trace": "/private/tmp/capstan-polyglot-r2/tasks/java--series/agent-trace.jsonl",
+      "telemetry": {
+        "status": "complete",
+        "complete": true,
+        "partial": false,
+        "source": "/private/tmp/capstan-polyglot-r2/tasks/java--series/agent-trace.jsonl",
+        "observed_events": 28,
+        "run_id": "1797287142647-67749-860322115",
+        "correlation": {
+          "legacy_run_id": "1797287142647-67749-860322115"
+        },
+        "terminal": {
+          "ok": true,
+          "intended_exit_code": 0,
+          "failure_stage": "",
+          "turns": 7,
+          "duration_ms": 13216,
+          "timing": {
+            "process_duration_ms": 13216,
+            "startup_ms": 16,
+            "agent_wall_ms": 13200,
+            "agent_runtime_ms": 11578,
+            "session_save_ms": 0,
+            "post_agent_ms": 0,
+            "conservation_error_ms": 0
+          },
+          "counts": {
+            "model_requests": 7,
+            "tool_calls": 6
+          },
+          "breakdown": {
+            "model_ms": 10298,
+            "tool_ms": 1186,
+            "permission_wait_ms": 0,
+            "subagent_wait_ms": 0,
+            "unattributed_ms": 94,
+            "conservation_error_ms": 0
+          }
+        }
+      }
+    },
+    "tests": {
+      "passed": true,
+      "steps": [
+        {
+          "command": [
+            "./gradlew",
+            "test",
+            "--no-daemon",
+            "--console",
+            "plain"
+          ],
+          "return_code": 0,
+          "timed_out": false,
+          "seconds": 2.66,
+          "log": "/private/tmp/capstan-polyglot-r2/tasks/java--series/test-1.log",
+          "resources": {
+            "measurement": "primary_pid_sample_50ms",
+            "user_cpu_seconds": 0.4466,
+            "system_cpu_seconds": 0.0588,
+            "cpu_seconds": 0.5053,
+            "max_rss_bytes": 107134976,
+            "max_rss_mib": 102.172,
+            "wait4_max_rss_bytes": 107151360,
+            "wait4_max_rss_mib": 102.188
+          }
+        }
+      ],
+      "workdir": "/private/tmp/capstan-polyglot-r2/tasks/java--series/score/series"
+    }
+  },
+  {
+    "attempt": {
+      "attempt_id": "bb5bd924b91345728feb3174d024b8d9",
+      "session_id": null,
+      "identity_transport": "harness_only",
+      "config_id": "348ad2bea0af8d234bb6595c7d3299c85697d5dc96d74e4a49d7c9e43c2e3c36",
+      "harness_sha256": "4b18dace9109376158aee2c5804a90999ff63b63afa969efb3b4c7b5d543f4e4",
+      "task": "javascript/promises",
+      "comparison_id": "deepseek-v4.1-flash-openrouter",
+      "replicate_id": "r2"
+    },
+    "task": "javascript/promises",
+    "language": "javascript",
+    "status": "passed",
+    "seconds": 31.214,
+    "agent": {
+      "command": [
+        "/Users/alxd/narnia/capstan/build/capstan",
+        "run",
+        "--benchmark",
+        "--no-wiki",
+        "--provider",
+        "openrouter",
+        "--model",
+        "deepseek/deepseek-v4.1-flash",
+        "--profile",
+        "implement",
+        "--reasoning-effort",
+        "medium",
+        "--max-turns",
+        "40",
+        "--prompt-file",
+        "/private/tmp/capstan-polyglot-r2/tasks/javascript--promises/prompt.md",
+        "--workdir",
+        "/private/tmp/capstan-polyglot-r2/tasks/javascript--promises/promises",
+        "--workspace",
+        "/private/tmp/capstan-polyglot-r2/tasks/javascript--promises/promises",
+        "--json",
+        "--trace-file",
+        "/private/tmp/capstan-polyglot-r2/tasks/javascript--promises/agent-trace.jsonl"
+      ],
+      "return_code": 0,
+      "timed_out": false,
+      "seconds": 27.742,
+      "log": "/private/tmp/capstan-polyglot-r2/tasks/javascript--promises/agent.log",
+      "resources": {
+        "measurement": "primary_pid_sample_50ms",
+        "user_cpu_seconds": 6.3634,
+        "system_cpu_seconds": 4.6675,
+        "cpu_seconds": 11.0308,
+        "max_rss_bytes": 29884416,
+        "max_rss_mib": 28.5,
+        "wait4_max_rss_bytes": 585646080,
+        "wait4_max_rss_mib": 558.516
+      },
+      "trace": "/private/tmp/capstan-polyglot-r2/tasks/javascript--promises/agent-trace.jsonl",
+      "telemetry": {
+        "status": "complete",
+        "complete": true,
+        "partial": false,
+        "source": "/private/tmp/capstan-polyglot-r2/tasks/javascript--promises/agent-trace.jsonl",
+        "observed_events": 44,
+        "run_id": "1797287158568-67867-860338036",
+        "correlation": {
+          "legacy_run_id": "1797287158568-67867-860338036"
+        },
+        "terminal": {
+          "ok": true,
+          "intended_exit_code": 0,
+          "failure_stage": "",
+          "turns": 11,
+          "duration_ms": 27710,
+          "timing": {
+            "process_duration_ms": 27710,
+            "startup_ms": 16,
+            "agent_wall_ms": 27694,
+            "agent_runtime_ms": 26121,
+            "session_save_ms": 0,
+            "post_agent_ms": 0,
+            "conservation_error_ms": 0
+          },
+          "counts": {
+            "model_requests": 11,
+            "tool_calls": 10
+          },
+          "breakdown": {
+            "model_ms": 18606,
+            "tool_ms": 7367,
+            "permission_wait_ms": 0,
+            "subagent_wait_ms": 0,
+            "unattributed_ms": 148,
+            "conservation_error_ms": 0
+          }
+        }
+      }
+    },
+    "tests": {
+      "passed": true,
+      "steps": [
+        {
+          "command": [
+            "npm",
+            "install",
+            "--ignore-scripts",
+            "--no-audit",
+            "--no-fund"
+          ],
+          "return_code": 0,
+          "timed_out": false,
+          "seconds": 2.05,
+          "log": "/private/tmp/capstan-polyglot-r2/tasks/javascript--promises/test-1.log",
+          "resources": {
+            "measurement": "primary_pid_sample_50ms",
+            "user_cpu_seconds": 2.1187,
+            "system_cpu_seconds": 2.9499,
+            "cpu_seconds": 5.0686,
+            "max_rss_bytes": 634159104,
+            "max_rss_mib": 604.781,
+            "wait4_max_rss_bytes": 634667008,
+            "wait4_max_rss_mib": 605.266
+          }
+        },
+        {
+          "command": [
+            "npm",
+            "test",
+            "--",
+            "--runInBand"
+          ],
+          "return_code": 0,
+          "timed_out": false,
+          "seconds": 1.422,
+          "log": "/private/tmp/capstan-polyglot-r2/tasks/javascript--promises/test-2.log",
+          "resources": {
+            "measurement": "primary_pid_sample_50ms",
+            "user_cpu_seconds": 0.4386,
+            "system_cpu_seconds": 0.1193,
+            "cpu_seconds": 0.5579,
+            "max_rss_bytes": 66469888,
+            "max_rss_mib": 63.391,
+            "wait4_max_rss_bytes": 192610304,
+            "wait4_max_rss_mib": 183.688
+          }
+        }
+      ],
+      "workdir": "/private/tmp/capstan-polyglot-r2/tasks/javascript--promises/score/promises"
+    }
+  },
+  {
+    "attempt": {
+      "attempt_id": "358dbf92936640a489be8ab248578561",
+      "session_id": null,
+      "identity_transport": "harness_only",
+      "config_id": "348ad2bea0af8d234bb6595c7d3299c85697d5dc96d74e4a49d7c9e43c2e3c36",
+      "harness_sha256": "4b18dace9109376158aee2c5804a90999ff63b63afa969efb3b4c7b5d543f4e4",
+      "task": "javascript/triangle",
+      "comparison_id": "deepseek-v4.1-flash-openrouter",
+      "replicate_id": "r2"
+    },
+    "task": "javascript/triangle",
+    "language": "javascript",
+    "status": "passed",
+    "seconds": 23.552,
+    "agent": {
+      "command": [
+        "/Users/alxd/narnia/capstan/build/capstan",
+        "run",
+        "--benchmark",
+        "--no-wiki",
+        "--provider",
+        "openrouter",
+        "--model",
+        "deepseek/deepseek-v4.1-flash",
+        "--profile",
+        "implement",
+        "--reasoning-effort",
+        "medium",
+        "--max-turns",
+        "40",
+        "--prompt-file",
+        "/private/tmp/capstan-polyglot-r2/tasks/javascript--triangle/prompt.md",
+        "--workdir",
+        "/private/tmp/capstan-polyglot-r2/tasks/javascript--triangle/triangle",
+        "--workspace",
+        "/private/tmp/capstan-polyglot-r2/tasks/javascript--triangle/triangle",
+        "--json",
+        "--trace-file",
+        "/private/tmp/capstan-polyglot-r2/tasks/javascript--triangle/agent-trace.jsonl"
+      ],
+      "return_code": 0,
+      "timed_out": false,
+      "seconds": 20.267,
+      "log": "/private/tmp/capstan-polyglot-r2/tasks/javascript--triangle/agent.log",
+      "resources": {
+        "measurement": "primary_pid_sample_50ms",
+        "user_cpu_seconds": 5.7005,
+        "system_cpu_seconds": 4.5847,
+        "cpu_seconds": 10.2852,
+        "max_rss_bytes": 28459008,
+        "max_rss_mib": 27.141,
+        "wait4_max_rss_bytes": 633208832,
+        "wait4_max_rss_mib": 603.875
+      },
+      "trace": "/private/tmp/capstan-polyglot-r2/tasks/javascript--triangle/agent-trace.jsonl",
+      "telemetry": {
+        "status": "complete",
+        "complete": true,
+        "partial": false,
+        "source": "/private/tmp/capstan-polyglot-r2/tasks/javascript--triangle/agent-trace.jsonl",
+        "observed_events": 40,
+        "run_id": "1797287189795-68470-860369263",
+        "correlation": {
+          "legacy_run_id": "1797287189795-68470-860369263"
+        },
+        "terminal": {
+          "ok": true,
+          "intended_exit_code": 0,
+          "failure_stage": "",
+          "turns": 10,
+          "duration_ms": 20236,
+          "timing": {
+            "process_duration_ms": 20236,
+            "startup_ms": 18,
+            "agent_wall_ms": 20218,
+            "agent_runtime_ms": 18279,
+            "session_save_ms": 0,
+            "post_agent_ms": 0,
+            "conservation_error_ms": 0
+          },
+          "counts": {
+            "model_requests": 10,
+            "tool_calls": 9
+          },
+          "breakdown": {
+            "model_ms": 12577,
+            "tool_ms": 5590,
+            "permission_wait_ms": 0,
+            "subagent_wait_ms": 0,
+            "unattributed_ms": 112,
+            "conservation_error_ms": 0
+          }
+        }
+      }
+    },
+    "tests": {
+      "passed": true,
+      "steps": [
+        {
+          "command": [
+            "npm",
+            "install",
+            "--ignore-scripts",
+            "--no-audit",
+            "--no-fund"
+          ],
+          "return_code": 0,
+          "timed_out": false,
+          "seconds": 2.04,
+          "log": "/private/tmp/capstan-polyglot-r2/tasks/javascript--triangle/test-1.log",
+          "resources": {
+            "measurement": "primary_pid_sample_50ms",
+            "user_cpu_seconds": 2.2097,
+            "system_cpu_seconds": 2.9947,
+            "cpu_seconds": 5.2044,
+            "max_rss_bytes": 628211712,
+            "max_rss_mib": 599.109,
+            "wait4_max_rss_bytes": 632406016,
+            "wait4_max_rss_mib": 603.109
+          }
+        },
+        {
+          "command": [
+            "npm",
+            "test",
+            "--",
+            "--runInBand"
+          ],
+          "return_code": 0,
+          "timed_out": false,
+          "seconds": 1.245,
+          "log": "/private/tmp/capstan-polyglot-r2/tasks/javascript--triangle/test-2.log",
+          "resources": {
+            "measurement": "primary_pid_sample_50ms",
+            "user_cpu_seconds": 0.4507,
+            "system_cpu_seconds": 0.1156,
+            "cpu_seconds": 0.5663,
+            "max_rss_bytes": 66699264,
+            "max_rss_mib": 63.609,
+            "wait4_max_rss_bytes": 186449920,
+            "wait4_max_rss_mib": 177.812
+          }
+        }
+      ],
+      "workdir": "/private/tmp/capstan-polyglot-r2/tasks/javascript--triangle/score/triangle"
+    }
+  },
+  {
+    "attempt": {
+      "attempt_id": "67943cfa833d457eb5bc52daabc77cd8",
+      "session_id": null,
+      "identity_transport": "harness_only",
+      "config_id": "348ad2bea0af8d234bb6595c7d3299c85697d5dc96d74e4a49d7c9e43c2e3c36",
+      "harness_sha256": "4b18dace9109376158aee2c5804a90999ff63b63afa969efb3b4c7b5d543f4e4",
+      "task": "python/pov",
+      "comparison_id": "deepseek-v4.1-flash-openrouter",
+      "replicate_id": "r2"
+    },
+    "task": "python/pov",
+    "language": "python",
+    "status": "passed",
+    "seconds": 12.129,
+    "agent": {
+      "command": [
+        "/Users/alxd/narnia/capstan/build/capstan",
+        "run",
+        "--benchmark",
+        "--no-wiki",
+        "--provider",
+        "openrouter",
+        "--model",
+        "deepseek/deepseek-v4.1-flash",
+        "--profile",
+        "implement",
+        "--reasoning-effort",
+        "medium",
+        "--max-turns",
+        "40",
+        "--prompt-file",
+        "/private/tmp/capstan-polyglot-r2/tasks/python--pov/prompt.md",
+        "--workdir",
+        "/private/tmp/capstan-polyglot-r2/tasks/python--pov/pov",
+        "--workspace",
+        "/private/tmp/capstan-polyglot-r2/tasks/python--pov/pov",
+        "--json",
+        "--trace-file",
+        "/private/tmp/capstan-polyglot-r2/tasks/python--pov/agent-trace.jsonl"
+      ],
+      "return_code": 0,
+      "timed_out": false,
+      "seconds": 12.072,
+      "log": "/private/tmp/capstan-polyglot-r2/tasks/python--pov/agent.log",
+      "resources": {
+        "measurement": "primary_pid_sample_50ms",
+        "user_cpu_seconds": 0.4577,
+        "system_cpu_seconds": 0.1245,
+        "cpu_seconds": 0.5822,
+        "max_rss_bytes": 29655040,
+        "max_rss_mib": 28.281,
+        "wait4_max_rss_bytes": 46497792,
+        "wait4_max_rss_mib": 44.344
+      },
+      "trace": "/private/tmp/capstan-polyglot-r2/tasks/python--pov/agent-trace.jsonl",
+      "telemetry": {
+        "status": "complete",
+        "complete": true,
+        "partial": false,
+        "source": "/private/tmp/capstan-polyglot-r2/tasks/python--pov/agent-trace.jsonl",
+        "observed_events": 34,
+        "run_id": "1797287213352-69004-860392820",
+        "correlation": {
+          "legacy_run_id": "1797287213352-69004-860392820"
+        },
+        "terminal": {
+          "ok": true,
+          "intended_exit_code": 0,
+          "failure_stage": "",
+          "turns": 7,
+          "duration_ms": 12037,
+          "timing": {
+            "process_duration_ms": 12037,
+            "startup_ms": 10,
+            "agent_wall_ms": 12027,
+            "agent_runtime_ms": 10496,
+            "session_save_ms": 0,
+            "post_agent_ms": 0,
+            "conservation_error_ms": 0
+          },
+          "counts": {
+            "model_requests": 7,
+            "tool_calls": 9
+          },
+          "breakdown": {
+            "model_ms": 10194,
+            "tool_ms": 206,
+            "permission_wait_ms": 0,
+            "subagent_wait_ms": 0,
+            "unattributed_ms": 96,
+            "conservation_error_ms": 0
+          }
+        }
+      }
+    },
+    "tests": {
+      "passed": true,
+      "steps": [
+        {
+          "command": [
+            "/opt/homebrew/opt/python@3.15/bin/python3.15",
+            "-m",
+            "unittest",
+            "discover",
+            "-p",
+            "*_test.py",
+            "-v"
+          ],
+          "return_code": 0,
+          "timed_out": false,
+          "seconds": 0.057,
+          "log": "/private/tmp/capstan-polyglot-r2/tasks/python--pov/test-1.log",
+          "resources": {
+            "measurement": "primary_pid_sample_50ms",
+            "user_cpu_seconds": 0.0304,
+            "system_cpu_seconds": 0.0074,
+            "cpu_seconds": 0.0378,
+            "max_rss_bytes": 65536,
+            "max_rss_mib": 0.062,
+            "wait4_max_rss_bytes": 22822912,
+            "wait4_max_rss_mib": 21.766
+          }
+        }
+      ],
+      "workdir": "/private/tmp/capstan-polyglot-r2/tasks/python--pov/score/pov"
+    }
+  },
+  {
+    "attempt": {
+      "attempt_id": "e9d39f9e83a345f0934f891572e9c900",
+      "session_id": null,
+      "identity_transport": "harness_only",
+      "config_id": "348ad2bea0af8d234bb6595c7d3299c85697d5dc96d74e4a49d7c9e43c2e3c36",
+      "harness_sha256": "4b18dace9109376158aee2c5804a90999ff63b63afa969efb3b4c7b5d543f4e4",
+      "task": "python/forth",
+      "comparison_id": "deepseek-v4.1-flash-openrouter",
+      "replicate_id": "r2"
+    },
+    "task": "python/forth",
+    "language": "python",
+    "status": "passed",
+    "seconds": 23.802,
+    "agent": {
+      "command": [
+        "/Users/alxd/narnia/capstan/build/capstan",
+        "run",
+        "--benchmark",
+        "--no-wiki",
+        "--provider",
+        "openrouter",
+        "--model",
+        "deepseek/deepseek-v4.1-flash",
+        "--profile",
+        "implement",
+        "--reasoning-effort",
+        "medium",
+        "--max-turns",
+        "40",
+        "--prompt-file",
+        "/private/tmp/capstan-polyglot-r2/tasks/python--forth/prompt.md",
+        "--workdir",
+        "/private/tmp/capstan-polyglot-r2/tasks/python--forth/forth",
+        "--workspace",
+        "/private/tmp/capstan-polyglot-r2/tasks/python--forth/forth",
+        "--json",
+        "--trace-file",
+        "/private/tmp/capstan-polyglot-r2/tasks/python--forth/agent-trace.jsonl"
+      ],
+      "return_code": 0,
+      "timed_out": false,
+      "seconds": 23.688,
+      "log": "/private/tmp/capstan-polyglot-r2/tasks/python--forth/agent.log",
+      "resources": {
+        "measurement": "primary_pid_sample_50ms",
+        "user_cpu_seconds": 1.3451,
+        "system_cpu_seconds": 0.1833,
+        "cpu_seconds": 1.5284,
+        "max_rss_bytes": 43597824,
+        "max_rss_mib": 41.578,
+        "wait4_max_rss_bytes": 60571648,
+        "wait4_max_rss_mib": 57.766
+      },
+      "trace": "/private/tmp/capstan-polyglot-r2/tasks/python--forth/agent-trace.jsonl",
+      "telemetry": {
+        "status": "complete",
+        "complete": true,
+        "partial": false,
+        "source": "/private/tmp/capstan-polyglot-r2/tasks/python--forth/agent-trace.jsonl",
+        "observed_events": 34,
+        "run_id": "1797287225483-69086-860404951",
+        "correlation": {
+          "legacy_run_id": "1797287225483-69086-860404951"
+        },
+        "terminal": {
+          "ok": true,
+          "intended_exit_code": 0,
+          "failure_stage": "",
+          "turns": 8,
+          "duration_ms": 23623,
+          "timing": {
+            "process_duration_ms": 23623,
+            "startup_ms": 8,
+            "agent_wall_ms": 23615,
+            "agent_runtime_ms": 22053,
+            "session_save_ms": 0,
+            "post_agent_ms": 0,
+            "conservation_error_ms": 0
+          },
+          "counts": {
+            "model_requests": 8,
+            "tool_calls": 8
+          },
+          "breakdown": {
+            "model_ms": 21601,
+            "tool_ms": 325,
+            "permission_wait_ms": 0,
+            "subagent_wait_ms": 0,
+            "unattributed_ms": 127,
+            "conservation_error_ms": 0
+          }
+        }
+      }
+    },
+    "tests": {
+      "passed": true,
+      "steps": [
+        {
+          "command": [
+            "/opt/homebrew/opt/python@3.15/bin/python3.15",
+            "-m",
+            "unittest",
+            "discover",
+            "-p",
+            "*_test.py",
+            "-v"
+          ],
+          "return_code": 0,
+          "timed_out": false,
+          "seconds": 0.114,
+          "log": "/private/tmp/capstan-polyglot-r2/tasks/python--forth/test-1.log",
+          "resources": {
+            "measurement": "primary_pid_sample_50ms",
+            "user_cpu_seconds": 0.0518,
+            "system_cpu_seconds": 0.0152,
+            "cpu_seconds": 0.067,
+            "max_rss_bytes": 22429696,
+            "max_rss_mib": 21.391,
+            "wait4_max_rss_bytes": 23166976,
+            "wait4_max_rss_mib": 22.094
+          }
+        }
+      ],
+      "workdir": "/private/tmp/capstan-polyglot-r2/tasks/python--forth/score/forth"
+    }
+  },
+  {
+    "attempt": {
+      "attempt_id": "caff8b3a9a0349df8cc17476c71d26dd",
+      "session_id": null,
+      "identity_transport": "harness_only",
+      "config_id": "348ad2bea0af8d234bb6595c7d3299c85697d5dc96d74e4a49d7c9e43c2e3c36",
+      "harness_sha256": "4b18dace9109376158aee2c5804a90999ff63b63afa969efb3b4c7b5d543f4e4",
+      "task": "rust/acronym",
+      "comparison_id": "deepseek-v4.1-flash-openrouter",
+      "replicate_id": "r2"
+    },
+    "task": "rust/acronym",
+    "language": "rust",
+    "status": "passed",
+    "seconds": 15.243,
+    "agent": {
+      "command": [
+        "/Users/alxd/narnia/capstan/build/capstan",
+        "run",
+        "--benchmark",
+        "--no-wiki",
+        "--provider",
+        "openrouter",
+        "--model",
+        "deepseek/deepseek-v4.1-flash",
+        "--profile",
+        "implement",
+        "--reasoning-effort",
+        "medium",
+        "--max-turns",
+        "40",
+        "--prompt-file",
+        "/private/tmp/capstan-polyglot-r2/tasks/rust--acronym/prompt.md",
+        "--workdir",
+        "/private/tmp/capstan-polyglot-r2/tasks/rust--acronym/acronym",
+        "--workspace",
+        "/private/tmp/capstan-polyglot-r2/tasks/rust--acronym/acronym",
+        "--json",
+        "--trace-file",
+        "/private/tmp/capstan-polyglot-r2/tasks/rust--acronym/agent-trace.jsonl"
+      ],
+      "return_code": 0,
+      "timed_out": false,
+      "seconds": 14.753,
+      "log": "/private/tmp/capstan-polyglot-r2/tasks/rust--acronym/agent.log",
+      "resources": {
+        "measurement": "primary_pid_sample_50ms",
+        "user_cpu_seconds": 0.6652,
+        "system_cpu_seconds": 0.4543,
+        "cpu_seconds": 1.1196,
+        "max_rss_bytes": 24657920,
+        "max_rss_mib": 23.516,
+        "wait4_max_rss_bytes": 117243904,
+        "wait4_max_rss_mib": 111.812
+      },
+      "trace": "/private/tmp/capstan-polyglot-r2/tasks/rust--acronym/agent-trace.jsonl",
+      "telemetry": {
+        "status": "complete",
+        "complete": true,
+        "partial": false,
+        "source": "/private/tmp/capstan-polyglot-r2/tasks/rust--acronym/agent-trace.jsonl",
+        "observed_events": 20,
+        "run_id": "1797287249296-69231-860428764",
+        "correlation": {
+          "legacy_run_id": "1797287249296-69231-860428764"
+        },
+        "terminal": {
+          "ok": true,
+          "intended_exit_code": 0,
+          "failure_stage": "",
+          "turns": 5,
+          "duration_ms": 14696,
+          "timing": {
+            "process_duration_ms": 14696,
+            "startup_ms": 11,
+            "agent_wall_ms": 14685,
+            "agent_runtime_ms": 13142,
+            "session_save_ms": 0,
+            "post_agent_ms": 0,
+            "conservation_error_ms": 0
+          },
+          "counts": {
+            "model_requests": 5,
+            "tool_calls": 4
+          },
+          "breakdown": {
+            "model_ms": 9189,
+            "tool_ms": 3894,
+            "permission_wait_ms": 0,
+            "subagent_wait_ms": 0,
+            "unattributed_ms": 59,
+            "conservation_error_ms": 0
+          }
+        }
+      }
+    },
+    "tests": {
+      "passed": true,
+      "steps": [
+        {
+          "command": [
+            "cargo",
+            "test",
+            "--quiet",
+            "--",
+            "--include-ignored"
+          ],
+          "return_code": 0,
+          "timed_out": false,
+          "seconds": 0.49,
+          "log": "/private/tmp/capstan-polyglot-r2/tasks/rust--acronym/test-1.log",
+          "resources": {
+            "measurement": "primary_pid_sample_50ms",
+            "user_cpu_seconds": 0.2852,
+            "system_cpu_seconds": 0.1692,
+            "cpu_seconds": 0.4544,
+            "max_rss_bytes": 33226752,
+            "max_rss_mib": 31.688,
+            "wait4_max_rss_bytes": 121995264,
+            "wait4_max_rss_mib": 116.344
+          }
+        }
+      ],
+      "workdir": "/private/tmp/capstan-polyglot-r2/tasks/rust--acronym/score/acronym"
+    }
+  },
+  {
+    "attempt": {
+      "attempt_id": "001edbe27f5a446198a1d1499f9da3bc",
+      "session_id": null,
+      "identity_transport": "harness_only",
+      "config_id": "348ad2bea0af8d234bb6595c7d3299c85697d5dc96d74e4a49d7c9e43c2e3c36",
+      "harness_sha256": "4b18dace9109376158aee2c5804a90999ff63b63afa969efb3b4c7b5d543f4e4",
+      "task": "rust/word-count",
+      "comparison_id": "deepseek-v4.1-flash-openrouter",
+      "replicate_id": "r2"
+    },
+    "task": "rust/word-count",
+    "language": "rust",
+    "status": "passed",
+    "seconds": 8.807,
+    "agent": {
+      "command": [
+        "/Users/alxd/narnia/capstan/build/capstan",
+        "run",
+        "--benchmark",
+        "--no-wiki",
+        "--provider",
+        "openrouter",
+        "--model",
+        "deepseek/deepseek-v4.1-flash",
+        "--profile",
+        "implement",
+        "--reasoning-effort",
+        "medium",
+        "--max-turns",
+        "40",
+        "--prompt-file",
+        "/private/tmp/capstan-polyglot-r2/tasks/rust--word-count/prompt.md",
+        "--workdir",
+        "/private/tmp/capstan-polyglot-r2/tasks/rust--word-count/word-count",
+        "--workspace",
+        "/private/tmp/capstan-polyglot-r2/tasks/rust--word-count/word-count",
+        "--json",
+        "--trace-file",
+        "/private/tmp/capstan-polyglot-r2/tasks/rust--word-count/agent-trace.jsonl"
+      ],
+      "return_code": 0,
+      "timed_out": false,
+      "seconds": 8.262,
+      "log": "/private/tmp/capstan-polyglot-r2/tasks/rust--word-count/agent.log",
+      "resources": {
+        "measurement": "primary_pid_sample_50ms",
+        "user_cpu_seconds": 0.6225,
+        "system_cpu_seconds": 0.2727,
+        "cpu_seconds": 0.8951,
+        "max_rss_bytes": 24690688,
+        "max_rss_mib": 23.547,
+        "wait4_max_rss_bytes": 136232960,
+        "wait4_max_rss_mib": 129.922
+      },
+      "trace": "/private/tmp/capstan-polyglot-r2/tasks/rust--word-count/agent-trace.jsonl",
+      "telemetry": {
+        "status": "complete",
+        "complete": true,
+        "partial": false,
+        "source": "/private/tmp/capstan-polyglot-r2/tasks/rust--word-count/agent-trace.jsonl",
+        "observed_events": 20,
+        "run_id": "1797287264554-69451-860444022",
+        "correlation": {
+          "legacy_run_id": "1797287264554-69451-860444022"
+        },
+        "terminal": {
+          "ok": true,
+          "intended_exit_code": 0,
+          "failure_stage": "",
+          "turns": 5,
+          "duration_ms": 8214,
+          "timing": {
+            "process_duration_ms": 8214,
+            "startup_ms": 16,
+            "agent_wall_ms": 8198,
+            "agent_runtime_ms": 6181,
+            "session_save_ms": 0,
+            "post_agent_ms": 0,
+            "conservation_error_ms": 0
+          },
+          "counts": {
+            "model_requests": 5,
+            "tool_calls": 4
+          },
+          "breakdown": {
+            "model_ms": 5545,
+            "tool_ms": 577,
+            "permission_wait_ms": 0,
+            "subagent_wait_ms": 0,
+            "unattributed_ms": 59,
+            "conservation_error_ms": 0
+          }
+        }
+      }
+    },
+    "tests": {
+      "passed": true,
+      "steps": [
+        {
+          "command": [
+            "cargo",
+            "test",
+            "--quiet",
+            "--",
+            "--include-ignored"
+          ],
+          "return_code": 0,
+          "timed_out": false,
+          "seconds": 0.545,
+          "log": "/private/tmp/capstan-polyglot-r2/tasks/rust--word-count/test-1.log",
+          "resources": {
+            "measurement": "primary_pid_sample_50ms",
+            "user_cpu_seconds": 0.3812,
+            "system_cpu_seconds": 0.2113,
+            "cpu_seconds": 0.5926,
+            "max_rss_bytes": 33210368,
+            "max_rss_mib": 31.672,
+            "wait4_max_rss_bytes": 138067968,
+            "wait4_max_rss_mib": 131.672
+          }
+        }
+      ],
+      "workdir": "/private/tmp/capstan-polyglot-r2/tasks/rust--word-count/score/word-count"
+    }
+  }
+]

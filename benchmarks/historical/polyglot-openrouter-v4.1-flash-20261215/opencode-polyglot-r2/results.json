@@ -1,0 +1,1034 @@
+[
+  {
+    "attempt": {
+      "attempt_id": "728850144b7949369f4a0f3e0b112273",
+      "session_id": null,
+      "identity_transport": "harness_only",
+      "config_id": "61da0bdcbb53fe7922d874cbf3ebc62434430b35b35050619f035d54c61ad7f2",
+      "harness_sha256": "4b18dace9109376158aee2c5804a90999ff63b63afa969efb3b4c7b5d543f4e4",
+      "task": "cpp/clock",
+      "comparison_id": "deepseek-v4.1-flash-openrouter",
+      "replicate_id": "r2"
+    },
+    "task": "cpp/clock",
+    "language": "cpp",
+    "status": "passed",
+    "seconds": 17.603,
+    "agent": {
+      "command": [
+        "python3",
+        "/Users/alxd/narnia/capstan/benchmarks/polyglot/scripts/run_opencode.py",
+        "--prompt-file",
+        "/private/tmp/opencode-polyglot-r2/tasks/cpp--clock/prompt.md",
+        "--workdir",
+        "/private/tmp/opencode-polyglot-r2/tasks/cpp--clock/clock",
+        "--model",
+        "openrouter/deepseek/deepseek-v4.1-flash",
+        "--reasoning-effort",
+        "medium"
+      ],
+      "return_code": 0,
+      "timed_out": false,
+      "seconds": 15.109,
+      "log": "/private/tmp/opencode-polyglot-r2/tasks/cpp--clock/agent.log",
+      "resources": {
+        "measurement": "primary_pid_sample_50ms",
+        "user_cpu_seconds": 7.8925,
+        "system_cpu_seconds": 1.4474,
+        "cpu_seconds": 9.3399,
+        "max_rss_bytes": 1203355648,
+        "max_rss_mib": 1147.609,
+        "wait4_max_rss_bytes": 1203798016,
+        "wait4_max_rss_mib": 1148.031
+      },
+      "trace": null,
+      "telemetry": null
+    },
+    "tests": {
+      "passed": true,
+      "steps": [
+        {
+          "command": [
+            "cmake",
+            "-S",
+            ".",
+            "-B",
+            "build"
+          ],
+          "return_code": 0,
+          "timed_out": false,
+          "seconds": 0.219,
+          "log": "/private/tmp/opencode-polyglot-r2/tasks/cpp--clock/test-1.log",
+          "resources": {
+            "measurement": "primary_pid_sample_50ms",
+            "user_cpu_seconds": 0.1589,
+            "system_cpu_seconds": 0.0895,
+            "cpu_seconds": 0.2484,
+            "max_rss_bytes": 16269312,
+            "max_rss_mib": 15.516,
+            "wait4_max_rss_bytes": 37683200,
+            "wait4_max_rss_mib": 35.938
+          }
+        },
+        {
+          "command": [
+            "cmake",
+            "--build",
+            "build",
+            "-j2"
+          ],
+          "return_code": 0,
+          "timed_out": false,
+          "seconds": 2.219,
+          "log": "/private/tmp/opencode-polyglot-r2/tasks/cpp--clock/test-2.log",
+          "resources": {
+            "measurement": "primary_pid_sample_50ms",
+            "user_cpu_seconds": 1.9042,
+            "system_cpu_seconds": 0.1833,
+            "cpu_seconds": 2.0875,
+            "max_rss_bytes": 10993664,
+            "max_rss_mib": 10.484,
+            "wait4_max_rss_bytes": 389464064,
+            "wait4_max_rss_mib": 371.422
+          }
+        },
+        {
+          "command": [
+            "ctest",
+            "--test-dir",
+            "build",
+            "--output-on-failure"
+          ],
+          "return_code": 0,
+          "timed_out": false,
+          "seconds": 0.056,
+          "log": "/private/tmp/opencode-polyglot-r2/tasks/cpp--clock/test-3.log",
+          "resources": {
+            "measurement": "primary_pid_sample_50ms",
+            "user_cpu_seconds": 0.0051,
+            "system_cpu_seconds": 0.0107,
+            "cpu_seconds": 0.0158,
+            "max_rss_bytes": 425984,
+            "max_rss_mib": 0.406,
+            "wait4_max_rss_bytes": 11812864,
+            "wait4_max_rss_mib": 11.266
+          }
+        }
+      ],
+      "workdir": "/private/tmp/opencode-polyglot-r2/tasks/cpp--clock/score/clock"
+    }
+  },
+  {
+    "attempt": {
+      "attempt_id": "3eadef38d54c42beb40d424da309979c",
+      "session_id": null,
+      "identity_transport": "harness_only",
+      "config_id": "61da0bdcbb53fe7922d874cbf3ebc62434430b35b35050619f035d54c61ad7f2",
+      "harness_sha256": "4b18dace9109376158aee2c5804a90999ff63b63afa969efb3b4c7b5d543f4e4",
+      "task": "cpp/grade-school",
+      "comparison_id": "deepseek-v4.1-flash-openrouter",
+      "replicate_id": "r2"
+    },
+    "task": "cpp/grade-school",
+    "language": "cpp",
+    "status": "passed",
+    "seconds": 18.698,
+    "agent": {
+      "command": [
+        "python3",
+        "/Users/alxd/narnia/capstan/benchmarks/polyglot/scripts/run_opencode.py",
+        "--prompt-file",
+        "/private/tmp/opencode-polyglot-r2/tasks/cpp--grade-school/prompt.md",
+        "--workdir",
+        "/private/tmp/opencode-polyglot-r2/tasks/cpp--grade-school/grade-school",
+        "--model",
+        "openrouter/deepseek/deepseek-v4.1-flash",
+        "--reasoning-effort",
+        "medium"
+      ],
+      "return_code": 0,
+      "timed_out": false,
+      "seconds": 16.179,
+      "log": "/private/tmp/opencode-polyglot-r2/tasks/cpp--grade-school/agent.log",
+      "resources": {
+        "measurement": "primary_pid_sample_50ms",
+        "user_cpu_seconds": 7.8006,
+        "system_cpu_seconds": 1.4803,
+        "cpu_seconds": 9.2809,
+        "max_rss_bytes": 1202323456,
+        "max_rss_mib": 1146.625,
+        "wait4_max_rss_bytes": 1202683904,
+        "wait4_max_rss_mib": 1146.969
+      },
+      "trace": null,
+      "telemetry": null
+    },
+    "tests": {
+      "passed": true,
+      "steps": [
+        {
+          "command": [
+            "cmake",
+            "-S",
+            ".",
+            "-B",
+            "build"
+          ],
+          "return_code": 0,
+          "timed_out": false,
+          "seconds": 0.221,
+          "log": "/private/tmp/opencode-polyglot-r2/tasks/cpp--grade-school/test-1.log",
+          "resources": {
+            "measurement": "primary_pid_sample_50ms",
+            "user_cpu_seconds": 0.1608,
+            "system_cpu_seconds": 0.0897,
+            "cpu_seconds": 0.2505,
+            "max_rss_bytes": 16236544,
+            "max_rss_mib": 15.484,
+            "wait4_max_rss_bytes": 37765120,
+            "wait4_max_rss_mib": 36.016
+          }
+        },
+        {
+          "command": [
+            "cmake",
+            "--build",
+            "build",
+            "-j2"
+          ],
+          "return_code": 0,
+          "timed_out": false,
+          "seconds": 2.238,
+          "log": "/private/tmp/opencode-polyglot-r2/tasks/cpp--grade-school/test-2.log",
+          "resources": {
+            "measurement": "primary_pid_sample_50ms",
+            "user_cpu_seconds": 1.8998,
+            "system_cpu_seconds": 0.1853,
+            "cpu_seconds": 2.0851,
+            "max_rss_bytes": 10960896,
+            "max_rss_mib": 10.453,
+            "wait4_max_rss_bytes": 389382144,
+            "wait4_max_rss_mib": 371.344
+          }
+        },
+        {
+          "command": [
+            "ctest",
+            "--test-dir",
+            "build",
+            "--output-on-failure"
+          ],
+          "return_code": 0,
+          "timed_out": false,
+          "seconds": 0.06,
+          "log": "/private/tmp/opencode-polyglot-r2/tasks/cpp--grade-school/test-3.log",
+          "resources": {
+            "measurement": "primary_pid_sample_50ms",
+            "user_cpu_seconds": 0.0065,
+            "system_cpu_seconds": 0.0062,
+            "cpu_seconds": 0.0127,
+            "max_rss_bytes": 458752,
+            "max_rss_mib": 0.438,
+            "wait4_max_rss_bytes": 11911168,
+            "wait4_max_rss_mib": 11.359
+          }
+        }
+      ],
+      "workdir": "/private/tmp/opencode-polyglot-r2/tasks/cpp--grade-school/score/grade-school"
+    }
+  },
+  {
+    "attempt": {
+      "attempt_id": "3cb64aa21f064630afa99430698553e0",
+      "session_id": null,
+      "identity_transport": "harness_only",
+      "config_id": "61da0bdcbb53fe7922d874cbf3ebc62434430b35b35050619f035d54c61ad7f2",
+      "harness_sha256": "4b18dace9109376158aee2c5804a90999ff63b63afa969efb3b4c7b5d543f4e4",
+      "task": "go/protein-translation",
+      "comparison_id": "deepseek-v4.1-flash-openrouter",
+      "replicate_id": "r2"
+    },
+    "task": "go/protein-translation",
+    "language": "go",
+    "status": "passed",
+    "seconds": 10.892,
+    "agent": {
+      "command": [
+        "python3",
+        "/Users/alxd/narnia/capstan/benchmarks/polyglot/scripts/run_opencode.py",
+        "--prompt-file",
+        "/private/tmp/opencode-polyglot-r2/tasks/go--protein-translation/prompt.md",
+        "--workdir",
+        "/private/tmp/opencode-polyglot-r2/tasks/go--protein-translation/protein-translation",
+        "--model",
+        "openrouter/deepseek/deepseek-v4.1-flash",
+        "--reasoning-effort",
+        "medium"
+      ],
+      "return_code": 0,
+      "timed_out": false,
+      "seconds": 10.356,
+      "log": "/private/tmp/opencode-polyglot-r2/tasks/go--protein-translation/agent.log",
+      "resources": {
+        "measurement": "primary_pid_sample_50ms",
+        "user_cpu_seconds": 4.8645,
+        "system_cpu_seconds": 1.3128,
+        "cpu_seconds": 6.1773,
+        "max_rss_bytes": 1169391616,
+        "max_rss_mib": 1115.219,
+        "wait4_max_rss_bytes": 1169915904,
+        "wait4_max_rss_mib": 1115.719
+      },
+      "trace": null,
+      "telemetry": null
+    },
+    "tests": {
+      "passed": true,
+      "steps": [
+        {
+          "command": [
+            "go",
+            "test",
+            "./..."
+          ],
+          "return_code": 0,
+          "timed_out": false,
+          "seconds": 0.536,
+          "log": "/private/tmp/opencode-polyglot-r2/tasks/go--protein-translation/test-1.log",
+          "resources": {
+            "measurement": "primary_pid_sample_50ms",
+            "user_cpu_seconds": 0.1397,
+            "system_cpu_seconds": 0.228,
+            "cpu_seconds": 0.3677,
+            "max_rss_bytes": 32587776,
+            "max_rss_mib": 31.078,
+            "wait4_max_rss_bytes": 93995008,
+            "wait4_max_rss_mib": 89.641
+          }
+        }
+      ],
+      "workdir": "/private/tmp/opencode-polyglot-r2/tasks/go--protein-translation/score/protein-translation"
+    }
+  },
+  {
+    "attempt": {
+      "attempt_id": "0a2301f6614e4d5da594c3081fa61d04",
+      "session_id": null,
+      "identity_transport": "harness_only",
+      "config_id": "61da0bdcbb53fe7922d874cbf3ebc62434430b35b35050619f035d54c61ad7f2",
+      "harness_sha256": "4b18dace9109376158aee2c5804a90999ff63b63afa969efb3b4c7b5d543f4e4",
+      "task": "go/transpose",
+      "comparison_id": "deepseek-v4.1-flash-openrouter",
+      "replicate_id": "r2"
+    },
+    "task": "go/transpose",
+    "language": "go",
+    "status": "passed",
+    "seconds": 9.681,
+    "agent": {
+      "command": [
+        "python3",
+        "/Users/alxd/narnia/capstan/benchmarks/polyglot/scripts/run_opencode.py",
+        "--prompt-file",
+        "/private/tmp/opencode-polyglot-r2/tasks/go--transpose/prompt.md",
+        "--workdir",
+        "/private/tmp/opencode-polyglot-r2/tasks/go--transpose/transpose",
+        "--model",
+        "openrouter/deepseek/deepseek-v4.1-flash",
+        "--reasoning-effort",
+        "medium"
+      ],
+      "return_code": 0,
+      "timed_out": false,
+      "seconds": 9.086,
+      "log": "/private/tmp/opencode-polyglot-r2/tasks/go--transpose/agent.log",
+      "resources": {
+        "measurement": "primary_pid_sample_50ms",
+        "user_cpu_seconds": 5.3658,
+        "system_cpu_seconds": 1.4125,
+        "cpu_seconds": 6.7783,
+        "max_rss_bytes": 1126875136,
+        "max_rss_mib": 1074.672,
+        "wait4_max_rss_bytes": 1127235584,
+        "wait4_max_rss_mib": 1075.016
+      },
+      "trace": null,
+      "telemetry": null
+    },
+    "tests": {
+      "passed": true,
+      "steps": [
+        {
+          "command": [
+            "go",
+            "test",
+            "./..."
+          ],
+          "return_code": 0,
+          "timed_out": false,
+          "seconds": 0.595,
+          "log": "/private/tmp/opencode-polyglot-r2/tasks/go--transpose/test-1.log",
+          "resources": {
+            "measurement": "primary_pid_sample_50ms",
+            "user_cpu_seconds": 0.1336,
+            "system_cpu_seconds": 0.2234,
+            "cpu_seconds": 0.357,
+            "max_rss_bytes": 33964032,
+            "max_rss_mib": 32.391,
+            "wait4_max_rss_bytes": 93995008,
+            "wait4_max_rss_mib": 89.641
+          }
+        }
+      ],
+      "workdir": "/private/tmp/opencode-polyglot-r2/tasks/go--transpose/score/transpose"
+    }
+  },
+  {
+    "attempt": {
+      "attempt_id": "2f52ce41393448b6874290b154f57de4",
+      "session_id": null,
+      "identity_transport": "harness_only",
+      "config_id": "61da0bdcbb53fe7922d874cbf3ebc62434430b35b35050619f035d54c61ad7f2",
+      "harness_sha256": "4b18dace9109376158aee2c5804a90999ff63b63afa969efb3b4c7b5d543f4e4",
+      "task": "java/phone-number",
+      "comparison_id": "deepseek-v4.1-flash-openrouter",
+      "replicate_id": "r2"
+    },
+    "task": "java/phone-number",
+    "language": "java",
+    "status": "passed",
+    "seconds": 15.807,
+    "agent": {
+      "command": [
+        "python3",
+        "/Users/alxd/narnia/capstan/benchmarks/polyglot/scripts/run_opencode.py",
+        "--prompt-file",
+        "/private/tmp/opencode-polyglot-r2/tasks/java--phone-number/prompt.md",
+        "--workdir",
+        "/private/tmp/opencode-polyglot-r2/tasks/java--phone-number/phone-number",
+        "--model",
+        "openrouter/deepseek/deepseek-v4.1-flash",
+        "--reasoning-effort",
+        "medium"
+      ],
+      "return_code": 0,
+      "timed_out": false,
+      "seconds": 13.016,
+      "log": "/private/tmp/opencode-polyglot-r2/tasks/java--phone-number/agent.log",
+      "resources": {
+        "measurement": "primary_pid_sample_50ms",
+        "user_cpu_seconds": 6.4247,
+        "system_cpu_seconds": 1.2605,
+        "cpu_seconds": 7.6852,
+        "max_rss_bytes": 1368719360,
+        "max_rss_mib": 1305.312,
+        "wait4_max_rss_bytes": 1368834048,
+        "wait4_max_rss_mib": 1305.422
+      },
+      "trace": null,
+      "telemetry": null
+    },
+    "tests": {
+      "passed": true,
+      "steps": [
+        {
+          "command": [
+            "./gradlew",
+            "test",
+            "--no-daemon",
+            "--console",
+            "plain"
+          ],
+          "return_code": 0,
+          "timed_out": false,
+          "seconds": 2.791,
+          "log": "/private/tmp/opencode-polyglot-r2/tasks/java--phone-number/test-1.log",
+          "resources": {
+            "measurement": "primary_pid_sample_50ms",
+            "user_cpu_seconds": 0.4794,
+            "system_cpu_seconds": 0.056,
+            "cpu_seconds": 0.5354,
+            "max_rss_bytes": 107659264,
+            "max_rss_mib": 102.672,
+            "wait4_max_rss_bytes": 107790336,
+            "wait4_max_rss_mib": 102.797
+          }
+        }
+      ],
+      "workdir": "/private/tmp/opencode-polyglot-r2/tasks/java--phone-number/score/phone-number"
+    }
+  },
+  {
+    "attempt": {
+      "attempt_id": "bdefac3419be4be190e1143b920f8288",
+      "session_id": null,
+      "identity_transport": "harness_only",
+      "config_id": "61da0bdcbb53fe7922d874cbf3ebc62434430b35b35050619f035d54c61ad7f2",
+      "harness_sha256": "4b18dace9109376158aee2c5804a90999ff63b63afa969efb3b4c7b5d543f4e4",
+      "task": "java/series",
+      "comparison_id": "deepseek-v4.1-flash-openrouter",
+      "replicate_id": "r2"
+    },
+    "task": "java/series",
+    "language": "java",
+    "status": "passed",
+    "seconds": 15.127,
+    "agent": {
+      "command": [
+        "python3",
+        "/Users/alxd/narnia/capstan/benchmarks/polyglot/scripts/run_opencode.py",
+        "--prompt-file",
+        "/private/tmp/opencode-polyglot-r2/tasks/java--series/prompt.md",
+        "--workdir",
+        "/private/tmp/opencode-polyglot-r2/tasks/java--series/series",
+        "--model",
+        "openrouter/deepseek/deepseek-v4.1-flash",
+        "--reasoning-effort",
+        "medium"
+      ],
+      "return_code": 0,
+      "timed_out": false,
+      "seconds": 12.391,
+      "log": "/private/tmp/opencode-polyglot-r2/tasks/java--series/agent.log",
+      "resources": {
+        "measurement": "primary_pid_sample_50ms",
+        "user_cpu_seconds": 6.5326,
+        "system_cpu_seconds": 1.2016,
+        "cpu_seconds": 7.7342,
+        "max_rss_bytes": 1316372480,
+        "max_rss_mib": 1255.391,
+        "wait4_max_rss_bytes": 1316618240,
+        "wait4_max_rss_mib": 1255.625
+      },
+      "trace": null,
+      "telemetry": null
+    },
+    "tests": {
+      "passed": true,
+      "steps": [
+        {
+          "command": [
+            "./gradlew",
+            "test",
+            "--no-daemon",
+            "--console",
+            "plain"
+          ],
+          "return_code": 0,
+          "timed_out": false,
+          "seconds": 2.736,
+          "log": "/private/tmp/opencode-polyglot-r2/tasks/java--series/test-1.log",
+          "resources": {
+            "measurement": "primary_pid_sample_50ms",
+            "user_cpu_seconds": 0.4775,
+            "system_cpu_seconds": 0.0635,
+            "cpu_seconds": 0.541,
+            "max_rss_bytes": 108183552,
+            "max_rss_mib": 103.172,
+            "wait4_max_rss_bytes": 108216320,
+            "wait4_max_rss_mib": 103.203
+          }
+        }
+      ],
+      "workdir": "/private/tmp/opencode-polyglot-r2/tasks/java--series/score/series"
+    }
+  },
+  {
+    "attempt": {
+      "attempt_id": "1afecfe992a742cebff33ff44c7b2c40",
+      "session_id": null,
+      "identity_transport": "harness_only",
+      "config_id": "61da0bdcbb53fe7922d874cbf3ebc62434430b35b35050619f035d54c61ad7f2",
+      "harness_sha256": "4b18dace9109376158aee2c5804a90999ff63b63afa969efb3b4c7b5d543f4e4",
+      "task": "javascript/promises",
+      "comparison_id": "deepseek-v4.1-flash-openrouter",
+      "replicate_id": "r2"
+    },
+    "task": "javascript/promises",
+    "language": "javascript",
+    "status": "passed",
+    "seconds": 33.036,
+    "agent": {
+      "command": [
+        "python3",
+        "/Users/alxd/narnia/capstan/benchmarks/polyglot/scripts/run_opencode.py",
+        "--prompt-file",
+        "/private/tmp/opencode-polyglot-r2/tasks/javascript--promises/prompt.md",
+        "--workdir",
+        "/private/tmp/opencode-polyglot-r2/tasks/javascript--promises/promises",
+        "--model",
+        "openrouter/deepseek/deepseek-v4.1-flash",
+        "--reasoning-effort",
+        "medium"
+      ],
+      "return_code": 0,
+      "timed_out": false,
+      "seconds": 29.391,
+      "log": "/private/tmp/opencode-polyglot-r2/tasks/javascript--promises/agent.log",
+      "resources": {
+        "measurement": "primary_pid_sample_50ms",
+        "user_cpu_seconds": 13.8636,
+        "system_cpu_seconds": 5.3615,
+        "cpu_seconds": 19.2251,
+        "max_rss_bytes": 1179435008,
+        "max_rss_mib": 1124.797,
+        "wait4_max_rss_bytes": 1179566080,
+        "wait4_max_rss_mib": 1124.922
+      },
+      "trace": null,
+      "telemetry": null
+    },
+    "tests": {
+      "passed": true,
+      "steps": [
+        {
+          "command": [
+            "npm",
+            "install",
+            "--ignore-scripts",
+            "--no-audit",
+            "--no-fund"
+          ],
+          "return_code": 0,
+          "timed_out": false,
+          "seconds": 2.132,
+          "log": "/private/tmp/opencode-polyglot-r2/tasks/javascript--promises/test-1.log",
+          "resources": {
+            "measurement": "primary_pid_sample_50ms",
+            "user_cpu_seconds": 2.1629,
+            "system_cpu_seconds": 3.1172,
+            "cpu_seconds": 5.2801,
+            "max_rss_bytes": 633487360,
+            "max_rss_mib": 604.141,
+            "wait4_max_rss_bytes": 633667584,
+            "wait4_max_rss_mib": 604.312
+          }
+        },
+        {
+          "command": [
+            "npm",
+            "test",
+            "--",
+            "--runInBand"
+          ],
+          "return_code": 0,
+          "timed_out": false,
+          "seconds": 1.513,
+          "log": "/private/tmp/opencode-polyglot-r2/tasks/javascript--promises/test-2.log",
+          "resources": {
+            "measurement": "primary_pid_sample_50ms",
+            "user_cpu_seconds": 0.4713,
+            "system_cpu_seconds": 0.1392,
+            "cpu_seconds": 0.6105,
+            "max_rss_bytes": 66600960,
+            "max_rss_mib": 63.516,
+            "wait4_max_rss_bytes": 160841728,
+            "wait4_max_rss_mib": 153.391
+          }
+        }
+      ],
+      "workdir": "/private/tmp/opencode-polyglot-r2/tasks/javascript--promises/score/promises"
+    }
+  },
+  {
+    "attempt": {
+      "attempt_id": "d5af5b0459c3480c8fd023f6b59be400",
+      "session_id": null,
+      "identity_transport": "harness_only",
+      "config_id": "61da0bdcbb53fe7922d874cbf3ebc62434430b35b35050619f035d54c61ad7f2",
+      "harness_sha256": "4b18dace9109376158aee2c5804a90999ff63b63afa969efb3b4c7b5d543f4e4",
+      "task": "javascript/triangle",
+      "comparison_id": "deepseek-v4.1-flash-openrouter",
+      "replicate_id": "r2"
+    },
+    "task": "javascript/triangle",
+    "language": "javascript",
+    "status": "passed",
+    "seconds": 48.234,
+    "agent": {
+      "command": [
+        "python3",
+        "/Users/alxd/narnia/capstan/benchmarks/polyglot/scripts/run_opencode.py",
+        "--prompt-file",
+        "/private/tmp/opencode-polyglot-r2/tasks/javascript--triangle/prompt.md",
+        "--workdir",
+        "/private/tmp/opencode-polyglot-r2/tasks/javascript--triangle/triangle",
+        "--model",
+        "openrouter/deepseek/deepseek-v4.1-flash",
+        "--reasoning-effort",
+        "medium"
+      ],
+      "return_code": 0,
+      "timed_out": false,
+      "seconds": 21.518,
+      "log": "/private/tmp/opencode-polyglot-r2/tasks/javascript--triangle/agent.log",
+      "resources": {
+        "measurement": "primary_pid_sample_50ms",
+        "user_cpu_seconds": 9.5679,
+        "system_cpu_seconds": 5.1467,
+        "cpu_seconds": 14.7147,
+        "max_rss_bytes": 1241088000,
+        "max_rss_mib": 1183.594,
+        "wait4_max_rss_bytes": 1241088000,
+        "wait4_max_rss_mib": 1183.594
+      },
+      "trace": null,
+      "telemetry": null
+    },
+    "tests": {
+      "passed": true,
+      "steps": [
+        {
+          "command": [
+            "npm",
+            "install",
+            "--ignore-scripts",
+            "--no-audit",
+            "--no-fund"
+          ],
+          "return_code": 0,
+          "timed_out": false,
+          "seconds": 25.356,
+          "log": "/private/tmp/opencode-polyglot-r2/tasks/javascript--triangle/test-1.log",
+          "resources": {
+            "measurement": "primary_pid_sample_50ms",
+            "user_cpu_seconds": 5.6506,
+            "system_cpu_seconds": 3.7167,
+            "cpu_seconds": 9.3673,
+            "max_rss_bytes": 630521856,
+            "max_rss_mib": 601.312,
+            "wait4_max_rss_bytes": 635715584,
+            "wait4_max_rss_mib": 606.266
+          }
+        },
+        {
+          "command": [
+            "npm",
+            "test",
+            "--",
+            "--runInBand"
+          ],
+          "return_code": 0,
+          "timed_out": false,
+          "seconds": 1.36,
+          "log": "/private/tmp/opencode-polyglot-r2/tasks/javascript--triangle/test-2.log",
+          "resources": {
+            "measurement": "primary_pid_sample_50ms",
+            "user_cpu_seconds": 0.499,
+            "system_cpu_seconds": 0.1412,
+            "cpu_seconds": 0.6402,
+            "max_rss_bytes": 66584576,
+            "max_rss_mib": 63.5,
+            "wait4_max_rss_bytes": 158384128,
+            "wait4_max_rss_mib": 151.047
+          }
+        }
+      ],
+      "workdir": "/private/tmp/opencode-polyglot-r2/tasks/javascript--triangle/score/triangle"
+    }
+  },
+  {
+    "attempt": {
+      "attempt_id": "eb577092b32b4f39a36973e323da604c",
+      "session_id": null,
+      "identity_transport": "harness_only",
+      "config_id": "61da0bdcbb53fe7922d874cbf3ebc62434430b35b35050619f035d54c61ad7f2",
+      "harness_sha256": "4b18dace9109376158aee2c5804a90999ff63b63afa969efb3b4c7b5d543f4e4",
+      "task": "python/pov",
+      "comparison_id": "deepseek-v4.1-flash-openrouter",
+      "replicate_id": "r2"
+    },
+    "task": "python/pov",
+    "language": "python",
+    "status": "passed",
+    "seconds": 18.548,
+    "agent": {
+      "command": [
+        "python3",
+        "/Users/alxd/narnia/capstan/benchmarks/polyglot/scripts/run_opencode.py",
+        "--prompt-file",
+        "/private/tmp/opencode-polyglot-r2/tasks/python--pov/prompt.md",
+        "--workdir",
+        "/private/tmp/opencode-polyglot-r2/tasks/python--pov/pov",
+        "--model",
+        "openrouter/deepseek/deepseek-v4.1-flash",
+        "--reasoning-effort",
+        "medium"
+      ],
+      "return_code": 0,
+      "timed_out": false,
+      "seconds": 18.491,
+      "log": "/private/tmp/opencode-polyglot-r2/tasks/python--pov/agent.log",
+      "resources": {
+        "measurement": "primary_pid_sample_50ms",
+        "user_cpu_seconds": 6.672,
+        "system_cpu_seconds": 1.2943,
+        "cpu_seconds": 7.9663,
+        "max_rss_bytes": 1174978560,
+        "max_rss_mib": 1120.547,
+        "wait4_max_rss_bytes": 1175502848,
+        "wait4_max_rss_mib": 1121.047
+      },
+      "trace": null,
+      "telemetry": null
+    },
+    "tests": {
+      "passed": true,
+      "steps": [
+        {
+          "command": [
+            "/opt/homebrew/opt/python@3.15/bin/python3.15",
+            "-m",
+            "unittest",
+            "discover",
+            "-p",
+            "*_test.py",
+            "-v"
+          ],
+          "return_code": 0,
+          "timed_out": false,
+          "seconds": 0.057,
+          "log": "/private/tmp/opencode-polyglot-r2/tasks/python--pov/test-1.log",
+          "resources": {
+            "measurement": "primary_pid_sample_50ms",
+            "user_cpu_seconds": 0.0279,
+            "system_cpu_seconds": 0.007,
+            "cpu_seconds": 0.0349,
+            "max_rss_bytes": 32768,
+            "max_rss_mib": 0.031,
+            "wait4_max_rss_bytes": 22904832,
+            "wait4_max_rss_mib": 21.844
+          }
+        }
+      ],
+      "workdir": "/private/tmp/opencode-polyglot-r2/tasks/python--pov/score/pov"
+    }
+  },
+  {
+    "attempt": {
+      "attempt_id": "e58292fe67f44f73a6df5a0493f0521d",
+      "session_id": null,
+      "identity_transport": "harness_only",
+      "config_id": "61da0bdcbb53fe7922d874cbf3ebc62434430b35b35050619f035d54c61ad7f2",
+      "harness_sha256": "4b18dace9109376158aee2c5804a90999ff63b63afa969efb3b4c7b5d543f4e4",
+      "task": "python/forth",
+      "comparison_id": "deepseek-v4.1-flash-openrouter",
+      "replicate_id": "r2"
+    },
+    "task": "python/forth",
+    "language": "python",
+    "status": "passed",
+    "seconds": 17.425,
+    "agent": {
+      "command": [
+        "python3",
+        "/Users/alxd/narnia/capstan/benchmarks/polyglot/scripts/run_opencode.py",
+        "--prompt-file",
+        "/private/tmp/opencode-polyglot-r2/tasks/python--forth/prompt.md",
+        "--workdir",
+        "/private/tmp/opencode-polyglot-r2/tasks/python--forth/forth",
+        "--model",
+        "openrouter/deepseek/deepseek-v4.1-flash",
+        "--reasoning-effort",
+        "medium"
+      ],
+      "return_code": 0,
+      "timed_out": false,
+      "seconds": 17.369,
+      "log": "/private/tmp/opencode-polyglot-r2/tasks/python--forth/agent.log",
+      "resources": {
+        "measurement": "primary_pid_sample_50ms",
+        "user_cpu_seconds": 7.4147,
+        "system_cpu_seconds": 1.2844,
+        "cpu_seconds": 8.6992,
+        "max_rss_bytes": 1188970496,
+        "max_rss_mib": 1133.891,
+        "wait4_max_rss_bytes": 1188970496,
+        "wait4_max_rss_mib": 1133.891
+      },
+      "trace": null,
+      "telemetry": null
+    },
+    "tests": {
+      "passed": true,
+      "steps": [
+        {
+          "command": [
+            "/opt/homebrew/opt/python@3.15/bin/python3.15",
+            "-m",
+            "unittest",
+            "discover",
+            "-p",
+            "*_test.py",
+            "-v"
+          ],
+          "return_code": 0,
+          "timed_out": false,
+          "seconds": 0.056,
+          "log": "/private/tmp/opencode-polyglot-r2/tasks/python--forth/test-1.log",
+          "resources": {
+            "measurement": "primary_pid_sample_50ms",
+            "user_cpu_seconds": 0.0271,
+            "system_cpu_seconds": 0.0067,
+            "cpu_seconds": 0.0338,
+            "max_rss_bytes": 32768,
+            "max_rss_mib": 0.031,
+            "wait4_max_rss_bytes": 23035904,
+            "wait4_max_rss_mib": 21.969
+          }
+        }
+      ],
+      "workdir": "/private/tmp/opencode-polyglot-r2/tasks/python--forth/score/forth"
+    }
+  },
+  {
+    "attempt": {
+      "attempt_id": "2f3bcbe95e4c44ebb2c9cbf9db23fefa",
+      "session_id": null,
+      "identity_transport": "harness_only",
+      "config_id": "61da0bdcbb53fe7922d874cbf3ebc62434430b35b35050619f035d54c61ad7f2",
+      "harness_sha256": "4b18dace9109376158aee2c5804a90999ff63b63afa969efb3b4c7b5d543f4e4",
+      "task": "rust/acronym",
+      "comparison_id": "deepseek-v4.1-flash-openrouter",
+      "replicate_id": "r2"
+    },
+    "task": "rust/acronym",
+    "language": "rust",
+    "status": "passed",
+    "seconds": 17.432,
+    "agent": {
+      "command": [
+        "python3",
+        "/Users/alxd/narnia/capstan/benchmarks/polyglot/scripts/run_opencode.py",
+        "--prompt-file",
+        "/private/tmp/opencode-polyglot-r2/tasks/rust--acronym/prompt.md",
+        "--workdir",
+        "/private/tmp/opencode-polyglot-r2/tasks/rust--acronym/acronym",
+        "--model",
+        "openrouter/deepseek/deepseek-v4.1-flash",
+        "--reasoning-effort",
+        "medium"
+      ],
+      "return_code": 0,
+      "timed_out": false,
+      "seconds": 16.409,
+      "log": "/private/tmp/opencode-polyglot-r2/tasks/rust--acronym/agent.log",
+      "resources": {
+        "measurement": "primary_pid_sample_50ms",
+        "user_cpu_seconds": 7.6489,
+        "system_cpu_seconds": 1.8841,
+        "cpu_seconds": 9.533,
+        "max_rss_bytes": 1262501888,
+        "max_rss_mib": 1204.016,
+        "wait4_max_rss_bytes": 1262567424,
+        "wait4_max_rss_mib": 1204.078
+      },
+      "trace": null,
+      "telemetry": null
+    },
+    "tests": {
+      "passed": true,
+      "steps": [
+        {
+          "command": [
+            "cargo",
+            "test",
+            "--quiet",
+            "--",
+            "--include-ignored"
+          ],
+          "return_code": 0,
+          "timed_out": false,
+          "seconds": 1.023,
+          "log": "/private/tmp/opencode-polyglot-r2/tasks/rust--acronym/test-1.log",
+          "resources": {
+            "measurement": "primary_pid_sample_50ms",
+            "user_cpu_seconds": 0.2908,
+            "system_cpu_seconds": 0.1614,
+            "cpu_seconds": 0.4522,
+            "max_rss_bytes": 33112064,
+            "max_rss_mib": 31.578,
+            "wait4_max_rss_bytes": 122519552,
+            "wait4_max_rss_mib": 116.844
+          }
+        }
+      ],
+      "workdir": "/private/tmp/opencode-polyglot-r2/tasks/rust--acronym/score/acronym"
+    }
+  },
+  {
+    "attempt": {
+      "attempt_id": "9bdc83e2199147b3b78ab81c8a4a65e7",
+      "session_id": null,
+      "identity_transport": "harness_only",
+      "config_id": "61da0bdcbb53fe7922d874cbf3ebc62434430b35b35050619f035d54c61ad7f2",
+      "harness_sha256": "4b18dace9109376158aee2c5804a90999ff63b63afa969efb3b4c7b5d543f4e4",
+      "task": "rust/word-count",
+      "comparison_id": "deepseek-v4.1-flash-openrouter",
+      "replicate_id": "r2"
+    },
+    "task": "rust/word-count",
+    "language": "rust",
+    "status": "passed",
+    "seconds": 10.855,
+    "agent": {
+      "command": [
+        "python3",
+        "/Users/alxd/narnia/capstan/benchmarks/polyglot/scripts/run_opencode.py",
+        "--prompt-file",
+        "/private/tmp/opencode-polyglot-r2/tasks/rust--word-count/prompt.md",
+        "--workdir",
+        "/private/tmp/opencode-polyglot-r2/tasks/rust--word-count/word-count",
+        "--model",
+        "openrouter/deepseek/deepseek-v4.1-flash",
+        "--reasoning-effort",
+        "medium"
+      ],
+      "return_code": 0,
+      "timed_out": false,
+      "seconds": 9.776,
+      "log": "/private/tmp/opencode-polyglot-r2/tasks/rust--word-count/agent.log",
+      "resources": {
+        "measurement": "primary_pid_sample_50ms",
+        "user_cpu_seconds": 5.2831,
+        "system_cpu_seconds": 1.3795,
+        "cpu_seconds": 6.6626,
+        "max_rss_bytes": 1201340416,
+        "max_rss_mib": 1145.688,
+        "wait4_max_rss_bytes": 1201340416,
+        "wait4_max_rss_mib": 1145.688
+      },
+      "trace": null,
+      "telemetry": null
+    },
+    "tests": {
+      "passed": true,
+      "steps": [
+        {
+          "command": [
+            "cargo",
+            "test",
+            "--quiet",
+            "--",
+            "--include-ignored"
+          ],
+          "return_code": 0,
+          "timed_out": false,
+          "seconds": 1.079,
+          "log": "/private/tmp/opencode-polyglot-r2/tasks/rust--word-count/test-1.log",
+          "resources": {
+            "measurement": "primary_pid_sample_50ms",
+            "user_cpu_seconds": 0.3717,
+            "system_cpu_seconds": 0.202,
+            "cpu_seconds": 0.5737,
+            "max_rss_bytes": 33193984,
+            "max_rss_mib": 31.656,
+            "wait4_max_rss_bytes": 138919936,
+            "wait4_max_rss_mib": 132.484
+          }
+        }
+      ],
+      "workdir": "/private/tmp/opencode-polyglot-r2/tasks/rust--word-count/score/word-count"
+    }
+  }
+]
