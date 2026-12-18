@@ -883,19 +883,15 @@ static void report_agent_state(void) {
              agent_is_running() ? "working" : "idle", resume);
 }
 
-static void present_frame(int synchronized) {
-  int restore_cursor = synchronized && mode_get() != FOCUS_MESSAGES;
-  /* Keep terminals from displaying partially updated animation strokes or
-   * flashing the hardware block cursor on wordmark cells mid-flush. */
-  if (synchronized) {
-    fputs("\033[?2026h\033[?25l", stdout);
-    fflush(stdout);
-  }
+static void present_frame(int cursor_visible) {
+  /* Hide the hardware cursor while ncurses moves through changed cells.
+   * Terminals without synchronized output still won't show that movement. */
+  fputs("\033[?2026h\033[?25l", stdout);
+  fflush(stdout);
   doupdate();
-  if (synchronized) {
-    fputs(restore_cursor ? "\033[?25h\033[?2026l" : "\033[?2026l", stdout);
-    fflush(stdout);
-  }
+  curs_set(cursor_visible);
+  fputs(cursor_visible ? "\033[?25h\033[?2026l" : "\033[?2026l", stdout);
+  fflush(stdout);
 }
 
 /* Image bands: linemap reserves the rows, the placement below the frame reuses
@@ -1459,7 +1455,7 @@ void render_all(void) {
   WINDOW *input_win = newwin(input_h, inner_w, input_y, margin);
   if (!input_win) {
     wnoutrefresh(msg_win);
-    present_frame(msgs->size == 0);
+    present_frame(0);
     terminal_image_draw(stdout, NULL, 0);
     delwin(msg_win);
     return;
@@ -1581,7 +1577,6 @@ void render_all(void) {
   }
   wattrset(stdscr, A_NORMAL);
   spinner_tick = (spinner_tick + 1) % 32;
-  curs_set(mode_get() == FOCUS_MESSAGES ? 0 : 1);
 
   mvhline(0, 0, ' ', cols);
   process_panel_indicator(!session_overlay_visible());
@@ -1593,7 +1588,7 @@ void render_all(void) {
   process_panel_render();
   popup_render_message();
   popup_render();
-  present_frame(msgs->size == 0);
+  present_frame(mode_get() != FOCUS_MESSAGES && !process_panel_active());
   /* Overlays and popups own the same cells; do not paint over them. Frame
    * cadence needs no recursive redraw: the main loop re-renders at the idle
    * interval (50ms) and terminal_image_draw below advances a due frame.

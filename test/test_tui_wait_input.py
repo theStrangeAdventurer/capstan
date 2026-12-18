@@ -50,7 +50,8 @@ _G.should_auto_compact = function() return false end
 _G.agent_entry = function(messages)
   local input = messages[#messages].content
   if input == "active" then
-    http.post_stream("FIXTURE_STREAM_URL", "{}", {}, function(_, done)
+    http.post_stream("FIXTURE_STREAM_URL", "{}", {}, function(chunk, done)
+      if chunk and #chunk > 0 then agent.append(chunk, 'agent') end
       if done then agent.finish_run() end
     end)
     mark("running")
@@ -263,7 +264,7 @@ return {id = "footer_test", command = "/footer_switch", history = false,
         stream_release = threading.Event()
         server = None
         stream_url = "unused"
-        if case == "autocomplete_busy":
+        if case in ("autocomplete_busy", "stream_cursor"):
             class StreamHandler(BaseHTTPRequestHandler):
                 def do_POST(self):
                     self.rfile.read(int(self.headers.get("Content-Length", "0")))
@@ -271,7 +272,9 @@ return {id = "footer_test", command = "/footer_switch", history = false,
                     self.send_header("Content-Type", "text/event-stream")
                     self.end_headers()
                     self.wfile.flush()
-                    stream_release.wait(30)
+                    if stream_release.wait(30) and case == "stream_cursor":
+                        self.wfile.write(b'STREAM_CURSOR_CHUNK')
+                        self.wfile.flush()
 
                 def log_message(self, *_):
                     pass
@@ -380,6 +383,26 @@ return {id = "wait_pick_test", command = "/waitpick", history = false,
             until(lambda: b"\x1b[?2004h" in screen, "terminal startup")
             # Wait for initial rendering after plugin and session initialization.
             until(lambda: b"Shift+Tab" in screen, "initial screen")
+            if case == 'stream_cursor':
+                send('active\r')
+                until(lambda: (root / 'running').exists(), 'stream started')
+                draft = b'draft while streaming'
+                end = b'\x1b[?2026l'
+                send('\x1b[200~draft while streaming\x1b[201~')
+                until(lambda: end in bytes(screen).partition(draft)[2],
+                      'completed frame with draft in Insert mode')
+                start = len(screen)
+                stream_release.set()
+                chunk = b'STREAM_CURSOR_CHUNK'
+                until(lambda: end in bytes(screen[start:]).partition(chunk)[2],
+                      'completed frame with streamed text')
+                before, _, after = bytes(screen[start:]).partition(chunk)
+                prefix = before.rsplit(end, 1)[-1]
+                assert b'\x1b[?2026h\x1b[?25l' in prefix, prefix
+                assert b'\x1b[?25h' not in prefix, prefix
+                assert after.partition(end)[0].endswith(b'\x1b[?25h'), after
+                print('TUI streaming: native cursor hidden until the frame is painted: ok')
+                return
             if case == 'command_cursor':
                 send('/\t')
                 until(lambda: b'Find:' in screen, 'command search')
@@ -1180,7 +1203,7 @@ return {id = "wait_pick_test", command = "/waitpick", history = false,
 
 
 if __name__ == "__main__":
-    for scenario in ("command_cursor", "shift_enter", "shift_enter_wait", "paste_blocks", "paste_blocks_wait", "assembly_input", "background_monitor", "palette", "palette_16", "session_copy", "tasks", "tasks_wait", "tasks_collapsed", "reasoning", "reasoning_wait", "workspace_footer", "workspace_footer_custom", "markdown", "queued", "handoff", "manual", "normal", "autocomplete", "autocomplete_busy",
+    for scenario in ("stream_cursor", "command_cursor", "shift_enter", "shift_enter_wait", "paste_blocks", "paste_blocks_wait", "assembly_input", "background_monitor", "palette", "palette_16", "session_copy", "tasks", "tasks_wait", "tasks_collapsed", "reasoning", "reasoning_wait", "workspace_footer", "workspace_footer_custom", "markdown", "queued", "handoff", "manual", "normal", "autocomplete", "autocomplete_busy",
                      "permit_handoff", "permit_new", "shell_multiline",
                      "shell", "shell_wait", "shell_manual", "file_image", "file_image_clear", "terminal_image",
                      "links", "links_path", "links_plain", "links_code", "links_code_url", "links_code_fenced_path", "terminal_image_scroll", "terminal_image_off",

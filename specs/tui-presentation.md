@@ -49,8 +49,11 @@ absent or hidden profiles do not color adjacent model metadata.
 The input border stays quiet and uninterrupted, without a decorative prompt
 marker. Input uses the native terminal cursor through ncurses; its color, shape
 and blinking follow the terminal's behavior/settings. Capstan does not emulate
-blinking/fading with redraw timers or override cursor styling with terminal-specific
-escape sequences. Cursor visibility still follows the existing focus handling.
+blinking/fading with redraw timers or set a cursor style. Main frames, including
+streaming chat, use synchronized output and hide the native cursor during the
+ncurses repaint so intermediate cursor moves are not visible even without
+synchronized-output support. The cursor is restored after the repaint only when
+allowed by focus; it stays hidden in message focus and in the process panel.
 The draft keeps two visible rows and scrolls to keep the caret visible. A hard
 newline (including an empty line) starts at the left edge; long lines wrap by
 terminal cell width. The same layout supplies rendered rows and caret position.
@@ -58,7 +61,8 @@ These are renderer-only changes; draft contents, model context, logs, persisted
 state, CLI output and plugin APIs are unchanged.
 PTY palette tests cover the absence of the marker, native cursor visibility,
 mode label, profile color in both locations and removal of the unconditional
-start-screen `ready` line.
+start-screen `ready` line. A local HTTP stream fixture checks that cursor hide
+and restore bracket the actual chat repaint with a draft in Insert mode.
 
 ## Existing disclosure mechanisms
 

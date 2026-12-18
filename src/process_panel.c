@@ -236,5 +236,4 @@ void process_panel_render(void) {
   leaveok(win, TRUE);
   wnoutrefresh(win);
   delwin(win);
-  curs_set(0);
 }
